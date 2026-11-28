@@ -9,7 +9,7 @@
 <style>
 /* Each world re-skins the same layout through these tokens. Default = before a world is chosen. */
 :root{
-  --bg:#EAF4FF; --bg2:none; --card:#FFFFFF; --ink:#1C2B4A; --muted:#5D6B86; --line:#D5E2F2;
+  --bg:#EAF4FF; --bg2:linear-gradient(160deg,#FFE7A8 0%,#BFE3FF 50%,#F9C9E3 100%); --card:#FFFFFF; --ink:#1C2B4A; --muted:#5D6B86; --line:#D5E2F2;
   --acc:#2F7BEA; --acc-soft:#DCEBFF; --on-acc:#FFFFFF;
   --sun:#FFB627; --sun-ink:#5A3A00; --good:#1FA670; --good-soft:#D9F5E8; --bad:#E0386E; --bad-soft:#FCE1EA;
   --lock:#EEF2F7; --r:22px; --rs:14px; --shadow:0 3px 0 rgba(0,0,0,.08);
@@ -168,6 +168,31 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .banner button{margin-left:auto;border:none;background:var(--card);color:var(--ink);border-radius:var(--rs);padding:6px 10px;font-weight:800}
 .modal{position:fixed;inset:0;background:rgba(10,15,40,.55);display:grid;place-items:center;z-index:6;padding:16px}
 .modal>div{background:var(--card);border-radius:var(--r);padding:20px;max-width:380px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center;animation:pop .4s}
+/* Tablets: wider card, bigger type and targets, lists in two columns */
+.list2{display:grid;gap:14px}
+@media (min-width:700px){
+  body{font-size:19px;padding:24px}
+  .wrap{max-width:860px}
+  .screen{padding:28px;gap:18px}
+  h1{font-size:calc(var(--title-size) + 6px)}
+  h2{font-size:28px}
+  .list2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .list2>h3{grid-column:1/-1}
+  .ic{width:58px;height:58px;font-size:26px}
+  .opt{font-size:24px;padding:20px 14px}
+  .letter{width:64px;height:64px;font-size:30px}
+  .slot{width:54px;height:66px;font-size:30px}
+  .things{font-size:46px}
+  .items{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .coll{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .worlds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fb{font-size:20px}.fb .ex{font-size:18px}
+  .cta{font-size:22px;padding:18px}
+  .qwrap{max-width:640px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:18px}
+}
+@media (min-width:1000px){.wrap{max-width:980px}.items{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* Phones in landscape: keep things compact */
+@media (max-height:500px) and (orientation:landscape){.screen{min-height:0}.hero{--hs:120px!important}}
 @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
 @keyframes drop{from{transform:translateY(-14px);opacity:0}}
 @keyframes wig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
@@ -185,7 +210,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.0";
+const APP_VERSION="1.1";
 const SITE="https://bohdanserhiiii-sys.github.io/zirkovi-testy/";
 const PER_ROUND=10;
 const DEFAULT_LB="https://script.google.com/macros/s/AKfycbyDnbqWDZQ2NJmxjb-tmmdb6fsq4KgyCgyB2eadViDrG5PwpiolaMf7pj5Wk8W32M4f/exec";
@@ -386,13 +411,13 @@ function home(){
   <div class="top"><span class="grow t">${st>1?`Серія: ${st} дні поспіль 🔥`:"Займайся щодня — росте серія 🔥"}</span><span class="pill">★ ${P.stars}</span></div>
   <div class="streak" aria-label="Дні занять цього тижня">${weekDays}</div>
   <button class="row" id="lbd"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🏆</span><span class="grow"><span class="t">Рейтинг класу ${esc(normCls(P.profile.cls))}</span><span class="topics">Хто найкращий у класі і в кожному предметі</span></span><span aria-hidden="true">›</span></button>
-  ${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
+  <div class="list2">${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
     return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join('')).join('')}
   <h3>Великі перевірки</h3>
   ${(DB.terms||[]).map(t=>`<button class="row" data-term="${t.id}"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🎯</span><span class="grow"><span class="t">Контрольна: ${esc(t.name)}</span><span class="topics">Питання з усіх тижнів чверті</span></span><span aria-hidden="true">›</span></button>`).join('')}
   <button class="row" id="tps"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🧩</span><span class="grow"><span class="t">Теми: повторити й перевірити</span><span class="topics">Коротке правило + тест на одну тему</span></span><span aria-hidden="true">›</span></button>
-  <button class="row" id="col"><span class="ic">🎁</span><span class="grow"><span class="t">Моя колекція наліпок</span><span class="topics">${P.stickers.length} з ${STICKERS.length}</span></span><span aria-hidden="true">›</span></button>
+  <button class="row" id="col"><span class="ic">🎁</span><span class="grow"><span class="t">Моя колекція наліпок</span><span class="topics">${P.stickers.length} з ${STICKERS.length}</span></span><span aria-hidden="true">›</span></button></div>
   <div class="foot"><button class="link" id="par">Для батьків</button></div>`,null);
   onHome=true;
   if(upd)$('upd').onclick=()=>openExternal(P.cfg.apk.url);
@@ -437,8 +462,8 @@ function heroScreen(intro){
 
 function subjects(week){
   screen(`${topBar()}<h1>${weekLabel(week)}</h1>
-  ${Object.entries(week.subjects).map(([k,s])=>{const st=SUBJ_STYLE[k]||SUBJ_STYLE.m;return `<div style="display:grid;gap:6px"><button class="row" data-s="${k}"><span class="ic">${st.ic}</span><span class="grow"><span class="t">${esc(s.name)}</span><span class="topics">${s.topics.map(esc).join(' · ')}</span></span><span class="stars">${starStr(bestOf(week.id,k))}</span></button>
-   ${weekNotes(week,k).length?`<button class="link" data-n="${k}" style="justify-self:start;text-decoration:none">📖 Повторити правила тижня</button>`:''}</div>`}).join('')}`,home);
+  <div class="list2">${Object.entries(week.subjects).map(([k,s])=>{const st=SUBJ_STYLE[k]||SUBJ_STYLE.m;return `<div style="display:grid;gap:6px"><button class="row" data-s="${k}"><span class="ic">${st.ic}</span><span class="grow"><span class="t">${esc(s.name)}</span><span class="topics">${s.topics.map(esc).join(' · ')}</span></span><span class="stars">${starStr(bestOf(week.id,k))}</span></button>
+   ${weekNotes(week,k).length?`<button class="link" data-n="${k}" style="justify-self:start;text-decoration:none">📖 Повторити правила тижня</button>`:''}</div>`}).join('')}</div>`,home);
   wireBack(home);
   app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;const go=()=>startPool(week.subjects[k].questions.map(q=>Object.assign({_w:week.id,_k:k},q)),PER_ROUND,week.id+"/"+k,()=>subjects(week),go);go()});
   app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const k=b.dataset.n;
@@ -474,7 +499,7 @@ function topicList(k){
   const map=new Map();DB.weeks.forEach(w=>{const s=w.subjects[k];if(!s)return;s.questions.forEach(q=>{if(!q.tag)return;const t=map.get(q.tag)||{n:0,weeks:new Set()};t.n++;t.weeks.add(w.id);map.set(q.tag,t)})});
   const tags=[...map.entries()].filter(([,t])=>t.n>=4).sort((a,b)=>b[1].n-a[1].n);
   screen(`${topBar()}<h1>${esc(subjName(k))}</h1>
-  ${tags.length?tags.map(([tag,t],i)=>`<button class="row" data-i="${i}"><span class="grow"><span class="t">${esc(tag)}</span><span class="topics">${t.n} питань${((DB.notes||{})[k]||{})[tag]?' · 📖 є правило':''}</span></span><span class="stars">${starStr(P.best["topic:"+k+"/"+tag]||0)}</span></button>`).join(''):'<p class="s">Теми з\'являться після наступного оновлення.</p>'}`,topicSubjects);
+  <div class="list2">${tags.length?tags.map(([tag,t],i)=>`<button class="row" data-i="${i}"><span class="grow"><span class="t">${esc(tag)}</span><span class="topics">${t.n} питань${((DB.notes||{})[k]||{})[tag]?' · 📖 є правило':''}</span></span><span class="stars">${starStr(P.best["topic:"+k+"/"+tag]||0)}</span></button>`).join(''):'<p class="s">Теми з\'являться після наступного оновлення.</p>'}</div>`,topicSubjects);
   wireBack(topicSubjects);
   app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>topicPage(k,tags[+b.dataset.i][0]));
 }
@@ -497,7 +522,7 @@ function question(){
   if(x.type==="tf")body=`<div class="grid2"><button class="opt" data-v="1" style="padding:20px 8px">👍<br>Правда</button><button class="opt" data-v="0" style="padding:20px 8px">👎<br>Ні</button></div>`;
   if(x.type==="word"){const emo=/^\p{Extended_Pictographic}/u.test(x.hint||"");body=`${x.hint?`<div class="hint ${emo&&x.hint.length<=4?'big':''}">${esc(x.hint)}</div>`:''}<div class="slots">${[...x.w].map(()=>`<div class="slot"></div>`).join('')}</div><div class="letters">${shuffle(x.l).map(c=>`<button class="letter">${esc(c)}</button>`).join('')}</div>`}
   if(x.type==="pairs"){const right=shuffle(x.p.map(p=>p[1]));body=`<div class="grid2"><div style="display:grid;gap:8px">${x.p.map((p,i)=>`<button class="opt pair" data-a="${i}">${esc(p[0])}</button>`).join('')}</div><div style="display:grid;gap:8px">${right.map(r=>`<button class="opt pair" data-b="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>`}
-  screen(header()+`<h2>${esc(x.q)}</h2>${body}<div class="fb" id="fb"></div>`,ctx.back);
+  screen(header()+`<div class="qwrap"><h2>${esc(x.q)}</h2>${body}<div class="fb" id="fb"></div></div>`,ctx.back);
   $('bk').onclick=ctx.back;
   $('sp').onclick=()=>say(x.q+(x.type==="pick"?". "+x.o.join(", "):""));
   const fb=$('fb');
@@ -576,7 +601,7 @@ function board(tab){
     screen(`${topBar('')}<div><h1>🏆 Рейтинг ${esc(normCls(P.profile.cls))}</h1><p class="s">${tab==="all"?"Досвід за всі предмети":"Досвід з предмета: "+esc(subjName(tab))}</p></div>
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="${k===tab?'on':''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>
     ${note?`<p class="s">${note}</p>`:''}
-    <div class="lb">${rows.length?rows.map((r,i)=>{const me=r.id===P.profile.id;const medal=["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
+    <div class="lb list2">${rows.length?rows.map((r,i)=>{const me=r.id===P.profile.id;const medal=["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
       return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?" (це ти)":""}</span><span class="s">Рівень ${+r.lvl||1}${acc}</span></span><span class="pts">${r._v} ✨</span></div>`}).join(''):'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
     <div class="foot"><button class="link" id="rf">Оновити</button></div>`,home);
     wireBack(home);
