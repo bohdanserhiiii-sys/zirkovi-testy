@@ -210,7 +210,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.2";
+const APP_VERSION="1.3";
 const SITE="https://bohdanserhiiii-sys.github.io/zirkovi-testy/";
 const PER_ROUND=10;
 const DEFAULT_LB="https://script.google.com/macros/s/AKfycbyDnbqWDZQ2NJmxjb-tmmdb6fsq4KgyCgyB2eadViDrG5PwpiolaMf7pj5Wk8W32M4f/exec";
@@ -364,7 +364,7 @@ function setup(step){
     <p class="s" style="text-align:center">Твоє ім'я побачать однокласники в рейтингу класу.</p>
     <label class="field">Ім'я<input id="fn" autocomplete="given-name" maxlength="20" value="${esc(p.first)}" placeholder="Наприклад, Максим"></label>
     <label class="field">Прізвище<input id="ln" autocomplete="family-name" maxlength="24" value="${esc(p.last)}" placeholder="Наприклад, Коваленко"></label>
-    <label class="field">Клас<input id="cl" maxlength="6" value="${esc(p.cls)}"></label>
+    <label class="field">Клас<input id="cl" maxlength="6" value="${esc(p.test?"тест":p.cls)}"></label>
     <p class="err" id="er"></p>
     <button class="cta" id="go" style="margin-top:auto">Далі ›</button>`,P.profile?heroScreen:null);
     $('go').onclick=()=>{
@@ -375,7 +375,7 @@ function setup(step){
       const isTest=/^(тест|test)$/i.test(c);
       if(!isTest&&!/^\d{1,2}/.test(c)){$('er').textContent="Напиши клас, наприклад 2-А";return}
       const cap=s=>s.split(/([\- ])/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join("");
-      P.profile=Object.assign(P.profile||{id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),world:null,face:"🐱",off:[]},{first:cap(f),last:cap(l),cls:isTest?((P.profile&&P.profile.cls&&!/^(тест|test)$/i.test(P.profile.cls))?P.profile.cls:"2-А"):c,test:isTest||(P.profile&&P.profile.test)||false});
+      P.profile=Object.assign(P.profile||{id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),world:null,face:"🐱",off:[]},{first:cap(f),last:cap(l),cls:isTest?((P.profile&&P.profile.cls&&!/^(тест|test)$/i.test(P.profile.cls))?P.profile.cls:"2-А"):c,test:isTest});
       save();P.profile.world?(applyWorld(),sync(),heroScreen()):setup("world")};
     return}
   worldPicker(true);
@@ -631,10 +631,7 @@ function parents(){
   <h3>Останні помилки</h3>
   ${P.misses.length?P.misses.slice(0,12).map(m=>`<div class="miss">${esc(m.q)}<br>Відповідь: <b>${esc(m.a)}</b></div>`).join(''):'<p class="s">Поки що помилок немає.</p>'}
   <p class="s">Прогрес зберігається на цьому пристрої. В рейтинг класу потрапляють ім'я, прізвище, клас і бали.</p>
-  <h3>Тестовий режим</h3>
-  <div class="note" style="display:grid;gap:10px">${P.profile.test?'🧪 Увімкнено: результати цього пристрою <b>не потрапляють</b> у рейтинг класу, але рейтинг видно.':'Вимкнено: результати йдуть у рейтинг класу.'}<button class="cta ghost" id="tm">${P.profile.test?'Вимкнути тестовий режим':'Увімкнути тестовий режим'}</button></div>
   <div class="foot"><button class="link" id="rs">Скинути прогрес</button></div><div id="cf"></div>`,home);
-  $('tm').onclick=()=>{P.profile.test=!P.profile.test;save();sync();parents()};
   wireBack(home);
   $('rs').onclick=()=>{$('cf').innerHTML=`<div class="reward" style="display:grid;gap:10px">Стерти всі зірки, досвід і наліпки на цьому пристрої? Ім'я залишиться.<button class="cta" id="yes" style="background:var(--bad)">Так, стерти</button><button class="cta ghost" id="no">Ні</button></div>`;
     $('yes').onclick=()=>{P=Object.assign(P,{stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{}});P.profile.off=[];save();sync();home()};
