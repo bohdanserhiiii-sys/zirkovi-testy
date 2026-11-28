@@ -210,7 +210,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.1";
+const APP_VERSION="1.2";
 const SITE="https://bohdanserhiiii-sys.github.io/zirkovi-testy/";
 const PER_ROUND=10;
 const DEFAULT_LB="https://script.google.com/macros/s/AKfycbyDnbqWDZQ2NJmxjb-tmmdb6fsq4KgyCgyB2eadViDrG5PwpiolaMf7pj5Wk8W32M4f/exec";
@@ -341,7 +341,7 @@ async function refreshRemote(){
 }
 
 /* ---------- Class leaderboard ---------- */
-function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,cls:normCls(p.cls),world:p.world,face:heroFace(p.world,levelOf(P.xp)),lvl:levelOf(P.xp),xp:P.xp,stars:P.stars,
+function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,cls:p.test?"TEST":normCls(p.cls),world:p.world,face:heroFace(p.world,levelOf(P.xp)),lvl:levelOf(P.xp),xp:P.xp,stars:P.stars,
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
   mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION}}
 const pct=l=>l&&l.all?Math.round(l.ok/l.all*100):0;
@@ -372,9 +372,10 @@ function setup(step){
       const okName=s=>/^[\p{L}'’ʼ\- ]{2,24}$/u.test(s);
       if(!okName(f)){$('er').textContent="Напиши своє ім'я (лише букви)";return}
       if(!okName(l)){$('er').textContent="Напиши своє прізвище (лише букви)";return}
-      if(!/^\d{1,2}/.test(c)){$('er').textContent="Напиши клас, наприклад 2-А";return}
+      const isTest=/^(тест|test)$/i.test(c);
+      if(!isTest&&!/^\d{1,2}/.test(c)){$('er').textContent="Напиши клас, наприклад 2-А";return}
       const cap=s=>s.split(/([\- ])/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join("");
-      P.profile=Object.assign(P.profile||{id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),world:null,face:"🐱",off:[]},{first:cap(f),last:cap(l),cls:c});
+      P.profile=Object.assign(P.profile||{id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),world:null,face:"🐱",off:[]},{first:cap(f),last:cap(l),cls:isTest?((P.profile&&P.profile.cls&&!/^(тест|test)$/i.test(P.profile.cls))?P.profile.cls:"2-А"):c,test:isTest||(P.profile&&P.profile.test)||false});
       save();P.profile.world?(applyWorld(),sync(),heroScreen()):setup("world")};
     return}
   worldPicker(true);
@@ -410,7 +411,7 @@ function home(){
     <span class="xpbar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,Math.round((P.xp-cur)/(nxt-cur)*100))}%"></i></span></span></button>
   <div class="top"><span class="grow t">${st>1?`Серія: ${st} дні поспіль 🔥`:"Займайся щодня — росте серія 🔥"}</span><span class="pill">★ ${P.stars}</span></div>
   <div class="streak" aria-label="Дні занять цього тижня">${weekDays}</div>
-  <button class="row" id="lbd"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🏆</span><span class="grow"><span class="t">Рейтинг класу ${esc(normCls(P.profile.cls))}</span><span class="topics">Хто найкращий у класі і в кожному предметі</span></span><span aria-hidden="true">›</span></button>
+  <button class="row" id="lbd"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🏆</span><span class="grow"><span class="t">Рейтинг класу ${esc(normCls(P.profile.cls))}${P.profile.test?' · 🧪 тест':''}</span><span class="topics">Хто найкращий у класі і в кожному предметі</span></span><span aria-hidden="true">›</span></button>
   <div class="list2">${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
     return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join('')).join('')}
@@ -597,12 +598,13 @@ function board(tab){
     let rows=(data&&data.players||[]).slice();
     const key=tab==="all"?"xp":tab;
     rows.forEach(r=>r._v=+r[key]||0);
+    if(P.profile.test&&!rows.some(r=>r.id===P.profile.id)){const me=payload();me._v=+me[key]||0;rows.push(me)}
     rows=rows.filter(r=>r._v>0||r.id===P.profile.id).sort((a,b)=>b._v-a._v);
     screen(`${topBar('')}<div><h1>🏆 Рейтинг ${esc(normCls(P.profile.cls))}</h1><p class="s">${tab==="all"?"Досвід за всі предмети":"Досвід з предмета: "+esc(subjName(tab))}</p></div>
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="${k===tab?'on':''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>
     ${note?`<p class="s">${note}</p>`:''}
-    <div class="lb list2">${rows.length?rows.map((r,i)=>{const me=r.id===P.profile.id;const medal=["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
-      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?" (це ти)":""}</span><span class="s">Рівень ${+r.lvl||1}${acc}</span></span><span class="pts">${r._v} ✨</span></div>`}).join(''):'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
+    <div class="lb list2">${rows.length?(()=>{let rk=0;return rows.map((r)=>{const me=r.id===P.profile.id;const isT=me&&P.profile.test;const i=rk;if(!isT)rk++;const medal=isT?"🧪":["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
+      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?(P.profile.test?" (тест, не в рейтингу)":" (це ти)"):""}</span><span class="s">Рівень ${+r.lvl||1}${acc}</span></span><span class="pts">${r._v} ✨</span></div>`}).join('')})():'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
     <div class="foot"><button class="link" id="rf">Оновити</button></div>`,home);
     wireBack(home);
     app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render(data,note)});
@@ -629,7 +631,10 @@ function parents(){
   <h3>Останні помилки</h3>
   ${P.misses.length?P.misses.slice(0,12).map(m=>`<div class="miss">${esc(m.q)}<br>Відповідь: <b>${esc(m.a)}</b></div>`).join(''):'<p class="s">Поки що помилок немає.</p>'}
   <p class="s">Прогрес зберігається на цьому пристрої. В рейтинг класу потрапляють ім'я, прізвище, клас і бали.</p>
+  <h3>Тестовий режим</h3>
+  <div class="note" style="display:grid;gap:10px">${P.profile.test?'🧪 Увімкнено: результати цього пристрою <b>не потрапляють</b> у рейтинг класу, але рейтинг видно.':'Вимкнено: результати йдуть у рейтинг класу.'}<button class="cta ghost" id="tm">${P.profile.test?'Вимкнути тестовий режим':'Увімкнути тестовий режим'}</button></div>
   <div class="foot"><button class="link" id="rs">Скинути прогрес</button></div><div id="cf"></div>`,home);
+  $('tm').onclick=()=>{P.profile.test=!P.profile.test;save();sync();parents()};
   wireBack(home);
   $('rs').onclick=()=>{$('cf').innerHTML=`<div class="reward" style="display:grid;gap:10px">Стерти всі зірки, досвід і наліпки на цьому пристрої? Ім'я залишиться.<button class="cta" id="yes" style="background:var(--bad)">Так, стерти</button><button class="cta ghost" id="no">Ні</button></div>`;
     $('yes').onclick=()=>{P=Object.assign(P,{stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{}});P.profile.off=[];save();sync();home()};
