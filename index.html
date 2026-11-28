@@ -188,6 +188,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 const APP_VERSION="1.0";
 const SITE="https://bohdanserhiiii-sys.github.io/zirkovi-testy/";
 const PER_ROUND=10;
+const DEFAULT_LB="https://script.google.com/macros/s/AKfycbyDnbqWDZQ2NJmxjb-tmmdb6fsq4KgyCgyB2eadViDrG5PwpiolaMf7pj5Wk8W32M4f/exec";
 const SUBJ_STYLE={m:{ic:"7+"},u:{ic:"Аа"},s:{ic:"🌍"}};
 const SUBJ_SHORT={m:"Математика",u:"Укр. мова",s:"Я пізнаю світ"};
 const STICKERS=["🚀","🦖","🪐","👑","⚽","🦋","🐬","🏆","🌈","🦄","🐙","🎸","🦁","🍀","🐝","🎨","🚂","🦉","🌵","🐳","🏰","🦜","🍉","⭐"];
@@ -264,7 +265,8 @@ const KEY="zirkovi-testy-v1";
 let P={stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{},profile:null,cfg:{},lb:null};
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)P=Object.assign(P,v)}catch(e){}
   if(!P.xp&&P.stars)P.xp=P.stars*10;
-  if(P.profile&&!P.profile.off)P.profile.off=[]}
+  if(P.profile&&!P.profile.off)P.profile.off=[];
+  if(!P.cfg||!P.cfg.lb)P.cfg=Object.assign({},P.cfg,{lb:DEFAULT_LB})}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
 const dkey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today=()=>dkey(new Date());
@@ -306,7 +308,7 @@ function loadData(){
   try{const c=JSON.parse(localStorage.getItem("zt-data")||"null");if(c&&(!best||c.updated>best.updated))best=c}catch(e){}
   return best}
 async function refreshRemote(){
-  try{const cfg=await getJSON(SITE+"config.json?"+Date.now(),6000);P.cfg=cfg||{};save()}catch(e){}
+  try{const cfg=await getJSON(SITE+"config.json?"+Date.now(),6000);P.cfg=Object.assign({lb:DEFAULT_LB},cfg||{});if(!P.cfg.lb)P.cfg.lb=DEFAULT_LB;save()}catch(e){}
   try{const d=await getJSON(SITE+"data/grade2.json?"+Date.now(),12000);
     if(d&&d.weeks&&(!DB||d.updated>DB.updated)){try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}DB=d;if(onHome)home()}}catch(e){}
   if(onHome)home();
