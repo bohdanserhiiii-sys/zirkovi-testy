@@ -295,7 +295,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.22";
+const APP_VERSION="1.23";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -814,7 +814,7 @@ function home(){
   const lvl=levelOf(P.xp),cur=xpFor(lvl),nxt=xpFor(lvl+1);
   const upd=P.cfg&&P.cfg.apk&&AB&&P.cfg.apk.version&&vGt(P.cfg.apk.version,shellVer());
   screen(`
-  ${upd?`<div class="banner">🎁 Є нова версія додатка<button id="upd">Оновити</button></div>`:CODE_READY?`<div class="banner">✨ Додаток оновився<button id="cup">Відкрити нову версію</button></div>`:''}
+  ${upd?`<div class="banner">🎁 Є нова версія додатка<button id="upd">Оновити</button></div>`:''}
   ${isMyBirthday()?`<div class="hol" style="background:linear-gradient(120deg,var(--sun),var(--acc-soft))"><span class="ic">🎉</span><span class="grow"><span class="t">З днем народження, ${esc(P.profile.first)}!</span><span class="topics">Бажаємо радості, друзів і багато зірочок ⭐</span></span></div>`:''}
   ${todayEvents().map((ev,i)=>`<button class="hol" data-ev="${i}"><span class="ic">${ev.e}</span><span class="grow"><span class="t">${esc(ev.kind==="holiday"?ev.name:"День народження: "+ev.name)}</span><span class="topics">${ev.kind==="holiday"?(ev.quiz&&!P.hst[ev.id]?`Святковий тест — особлива наліпка ${ev.sticker} лише сьогодні!`:"Цікаві факти про свято"):esc(ev.cat)+" · цікаві факти"}</span></span><span aria-hidden="true">›</span></button>`).join('')}
   ${classmates().filter(r=>r.bd===md(nowD())).map(r=>`<div class="hol"><span class="ic">🎂</span><span class="grow"><span class="t">Сьогодні день народження: ${esc(r.first+" "+r.last)}!</span><span class="topics">Привітай однокласника</span></span><button class="mini" data-bdg="${esc(r.id)}">💌 Привітати</button></div>`).join('')}
@@ -845,7 +845,7 @@ function home(){
   <div class="foot"><button class="link" id="par">Для батьків</button><span class="s" style="font-size:12px;align-self:center;opacity:.7">автор: BSA</span></div>`,null);
   onHome=true;homeFx(true);
   if(upd)$('upd').onclick=()=>openExternal(P.cfg.apk.url);
-  if($('cup'))$('cup').onclick=()=>{location.replace("index.html")};
+  if(CODE_READY)setTimeout(applyUpdate,1500);
   const evs=todayEvents();
   app.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>eventSplash(evs[+b.dataset.ev]));
   app.querySelectorAll('[data-bdg]').forEach(b=>b.onclick=()=>greetModal(classmates().find(r=>r.id===b.dataset.bdg)));
@@ -1531,14 +1531,27 @@ const vGt=(a,b)=>{a=String(a).split(".").map(Number);b=String(b).split(".").map(
 const shellVer=()=>{try{return AB&&AB.version?String(AB.version()):APP_VERSION}catch(e){return APP_VERSION}};
 let CODE_READY=null;
 async function codeUpdate(){
-  if(!AB)return;
   try{const r=await fetch(SITE+"index.html?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;const html=await r.text();
     const m=html.match(/const APP_VERSION="([\d.]+)"/);
     if(!m||!vGt(m[1],APP_VERSION)||m[1]===localStorage.getItem("zt-bad")||!/<\/html>\s*$/.test(html)||!html.includes("function boot()"))return;
-    let c=null;try{c=JSON.parse(localStorage.getItem("zt-code")||"null")}catch(e){}
-    if(!c||c.v!==m[1]){localStorage.setItem("zt-code",JSON.stringify({v:m[1],html,at:Date.now()}));localStorage.removeItem("zt-try")}
-    CODE_READY=m[1];if(onHome)home()}catch(e){}
+    if(AB){let c=null;try{c=JSON.parse(localStorage.getItem("zt-code")||"null")}catch(e){}
+      if(!c||c.v!==m[1]){localStorage.setItem("zt-code",JSON.stringify({v:m[1],html,at:Date.now()}));localStorage.removeItem("zt-try")}}
+    CODE_READY=m[1];applyUpdate()}catch(e){}
 }
+// Нова версія застосовується сама, коли дитина на головному екрані (не посеред тесту чи гри)
+function applyUpdate(){
+  if(!CODE_READY||!onHome||document.visibilityState!=="visible"||document.querySelector('.modal,.hsplash,.ctoast'))return;
+  try{if(sessionStorage.getItem("zt-skip")===CODE_READY)return}catch(e){}
+  try{localStorage.setItem("zt-upd",CODE_READY)}catch(e){}
+  if(AB)location.replace("index.html");else location.replace(location.pathname+"?u="+Date.now());
+}
+function infoToast(html){const el=document.createElement('button');el.className='ctoast';el.innerHTML=html;el.onclick=()=>el.remove();document.body.appendChild(el);
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),400)},5000)}
+function updNotice(){let v=null;try{v=localStorage.getItem("zt-upd");localStorage.removeItem("zt-upd")}catch(e){}
+  if(v&&v!==APP_VERSION){try{sessionStorage.setItem("zt-skip",v)}catch(e){}return}   // не вдалося — не перезавантажуємо по колу
+  if(v&&v===APP_VERSION)setTimeout(()=>infoToast(`<span class="cf">✨</span><span class="cb"><b>Додаток оновився</b><span>Версія ${esc(APP_VERSION)} — нове вже всередині!</span></span>`),1200)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{CODE_READY?applyUpdate():codeUpdate()},2500)});
+setInterval(()=>{CODE_READY?applyUpdate():codeUpdate()},20*60000);
 
 /* ---------- Boot ---------- */
 function boot(){
@@ -1546,7 +1559,7 @@ function boot(){
   if(!DB){app.innerHTML=`<h1>Зіркові тести</h1><p>Завантажую питання… Перевір інтернет.</p>`;
     getJSON(SITE+"data/grade2.json",15000).then(d=>{DB=prep(d);try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}FACT=pickFact();countLaunch();applyWorld();home();refreshRemote()}).catch(()=>{app.innerHTML=`<h1>Зіркові тести</h1><p>Не вдалося завантажити питання. Підключись до інтернету і відкрий ще раз.</p>`});return}
   FACT=pickFact();countLaunch();applyWorld();home();refreshRemote();setTimeout(()=>sendUse(false),4000);
-  try{localStorage.removeItem("zt-try")}catch(e){}setTimeout(codeUpdate,6000);
+  try{localStorage.removeItem("zt-try")}catch(e){}updNotice();setTimeout(codeUpdate,6000);
 }
 boot();
 </script>
