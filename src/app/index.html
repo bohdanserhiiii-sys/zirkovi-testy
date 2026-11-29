@@ -289,7 +289,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.18";
+const APP_VERSION="1.19";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -457,7 +457,7 @@ async function refreshRemote(){
     if(d&&d.weeks&&(!DB||d.updated>DB.updated)){try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}DB=prep(d);if(onHome)home()}}catch(e){}
   if(onHome)home();
   await sync();
-  if(P.profile){try{await fetchBoard();await fetchChat()}catch(e){}if(onHome&&!document.querySelector('.modal,.hsplash'))home()}
+  if(P.profile){try{await fetchBoard();await fetchChat()}catch(e){}if(onHome&&!document.querySelector('.modal,.hsplash')){if(!dupCheck())home()}}
 }
 
 /* ---------- Class leaderboard ---------- */
@@ -720,16 +720,22 @@ async function findOld(){
     const d=await getJSON(url+"?cls="+encodeURIComponent(normCls(p.cls)),8000);
     const m=(d&&d.players||[]).filter(r=>r.id!==p.id&&low(r.first)===low(p.first)&&low(r.last)===low(p.last)&&(+r.xp>0||+r.stars>0));
     m.sort((a,b)=>(+b.xp)-(+a.xp));return m[0]||null}catch(e){return null}}
-function restoreOffer(o){
+// Дубль профілю: дитина зайшла з нового профілю, а в класі є її ж профіль з більшим прогресом — пропонуємо повернути
+function dupCheck(){
+  if(!P.profile||P.profile.test||!P.lb||!P.lb.players||P.dupAsk===today())return false;
+  const p=P.profile,low=x=>String(x||"").trim().toLowerCase();
+  const m=P.lb.players.filter(r=>r.id!==p.id&&r.id!==P.dupNo&&String(r.cls)===normCls(p.cls)&&low(r.first)===low(p.first)&&low(r.last)===low(p.last)&&(+r.xp||0)>Math.max(30,(P.xp||0)*2)).sort((a,b)=>(+b.xp)-(+a.xp))[0];
+  if(!m)return false;P.dupAsk=today();save();restoreOffer(m,true);return true}
+function restoreOffer(o,fromHome){
   screen(`<div style="text-align:center;font-size:56px;line-height:1">${esc(o.face||"⭐")}</div>
     <h1 style="text-align:center">Ми тебе знайшли!</h1>
     <p class="s" style="text-align:center">У рейтингу класу вже є ${esc(o.first)} ${esc(o.last)}: ★ ${+o.stars||0} зірок, рівень ${+o.lvl||1}.</p>
     <p class="s" style="text-align:center">Якщо це ти — повернемо твої зірки, наліпки й пройдені тести.</p>
     <p class="err" id="er"></p>
     <button class="cta" id="yes" style="margin-top:auto">Так, це я — відновити</button>
-    <button class="cta ghost" id="no">Ні, почати заново</button>`,()=>setup("name"));
-  wireBack(()=>setup("name"));
-  $('no').onclick=()=>setup("world");
+    <button class="cta ghost" id="no">${fromHome?"Ні, це не я":"Ні, почати заново"}</button>`,fromHome?home:()=>setup("name"));
+  wireBack(fromHome?home:()=>setup("name"));
+  $('no').onclick=fromHome?()=>{P.dupNo=o.id;save();home()}:()=>setup("world");
   $('yes').onclick=async()=>{const b=$('yes');b.disabled=true;b.textContent="Відновлюю…";
     try{const p=P.profile,url=P.cfg.lb;
       const r=await getJSON(url+"?t=restore&id="+encodeURIComponent(o.id)+"&first="+encodeURIComponent(o.first)+"&last="+encodeURIComponent(o.last),12000);
@@ -741,7 +747,7 @@ function restoreOffer(o){
       if(!p.bd&&o.bd)p.bd=String(o.bd);
       save();
       if(!p.world){setup("world");return}
-      applyWorld();sync();heroScreen()}
+      applyWorld();sync();if(fromHome){P.lb=null;confetti();home()}else heroScreen()}
     catch(e){b.disabled=false;b.textContent="Так, це я — відновити";$('er').textContent="Не вдалося відновити. Перевір інтернет і спробуй ще раз."}};
 }
 function worldPicker(first){
