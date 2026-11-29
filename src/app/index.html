@@ -230,6 +230,9 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
+.ctoast{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;width:min(92vw,440px);padding:10px 14px;border:2px solid var(--acc);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:left;font:inherit;animation:ctin .35s ease}
+.ctoast .cf{font-size:28px}.ctoast .cb{display:grid;min-width:0;flex:1}.ctoast .cb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctoast .cmore{background:var(--acc);color:#fff;border-radius:10px;padding:2px 8px;font-weight:800}
+.ctoast.out{opacity:0;transform:translate(-50%,-20px);transition:.35s}@keyframes ctin{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translate(-50%,0)}}
 .bsw{display:grid;gap:10px}
 @media (orientation:landscape) and (min-width:700px){.bsw{grid-template-columns:3fr 2fr;align-items:start;gap:20px}.bsw .bsg.sm{max-width:300px}}
 .bsg{display:grid;grid-template-columns:18px repeat(6,1fr);gap:4px;width:100%;max-width:360px;margin:0 auto}
@@ -289,7 +292,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.19";
+const APP_VERSION="1.20";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -451,6 +454,29 @@ function loadData(){
   let best=window.ZT_DATA||null;
   try{const c=JSON.parse(localStorage.getItem("zt-data")||"null");if(c&&(!best||c.updated>best.updated))best=c}catch(e){}
   return best}
+
+/* ---------- Сповіщення про нові повідомлення в чаті (коли додаток відкритий) ---------- */
+let chatAudio=null;
+function chatDing(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;chatAudio=chatAudio||new C();const a=chatAudio,t=a.currentTime;
+  [[880,0],[1320,.12]].forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.35);o.connect(g);g.connect(a.destination);o.start(t+d);o.stop(t+d+.4)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}}
+function chatToast(list){
+  const old=document.querySelector('.ctoast');if(old)old.remove();
+  const m=list[list.length-1],more=list.length>1?`<span class="cmore">+${list.length-1}</span>`:"";
+  const el=document.createElement('button');el.className='ctoast';el.setAttribute('aria-live','polite');
+  el.innerHTML=`<span class="cf">${esc(m.face||"💬")}</span><span class="cb"><b>${esc(m.name)}</b><span>${esc(String(m.text).slice(0,70))}</span></span>${more}`;
+  el.onclick=()=>{el.remove();backFn=home;chat()};document.body.appendChild(el);chatDing();
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),400)},6000)}
+async function chatWatch(){
+  if(!P.profile||!P.profile.world||document.visibilityState!=="visible"||$('chatlog'))return;
+  try{await fetchChat()}catch(e){return}
+  const me=P.profile.id,since=P.chatNoti||P.chatSeen||"";
+  const fresh=(P.chat||[]).filter(x=>x.id!==me&&x.t>since);
+  const last=(P.chat||[]).reduce((a,x)=>x.t>a?x.t:a,since);
+  if(!P.chatNoti){P.chatNoti=last;save();return}   // перший запуск — без сповіщень про старі повідомлення
+  P.chatNoti=last;save();
+  if(fresh.length&&!$('chatlog')){chatToast(fresh);if(onHome&&!document.querySelector('.modal,.hsplash'))home()}}
+setInterval(chatWatch,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(chatWatch,1500)});
 async function refreshRemote(){
   try{const cfg=await getJSON(SITE+"config.json?"+Date.now(),6000);P.cfg=Object.assign({lb:DEFAULT_LB},cfg||{});if(!P.cfg.lb)P.cfg.lb=DEFAULT_LB;save()}catch(e){}
   try{const d=await getJSON(SITE+"data/grade2.json?"+Date.now(),12000);
@@ -653,7 +679,7 @@ function chat(){
     <div class="cin"><input id="ct" maxlength="200" placeholder="${P.chatHour===false?"Чат відпочиває до 7:00 🌙":"Напиши повідомлення…"}" value="${esc(keep)}" autocomplete="off"><button class="cta" id="cs" style="width:auto;padding:12px 16px" aria-label="Надіслати">➤</button></div>`}`,home);
     wireBack(home);
     const log=$('chatlog');log.scrollTop=log.scrollHeight;
-    P.chatSeen=new Date().toISOString();save();
+    P.chatSeen=new Date().toISOString();P.chatNoti=(P.chat||[]).reduce((a,x)=>x.t>a?x.t:a,P.chatNoti||"");save();
     app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(b.dataset.rep,b));
     if(!$('ct'))return;
     app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{$('ct').value+=b.dataset.e;$('ct').focus()});
