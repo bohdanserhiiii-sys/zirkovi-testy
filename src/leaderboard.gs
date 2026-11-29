@@ -123,6 +123,7 @@ function addMsg_(d, from) {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.t === 'restore') return out_(restore_(p));
+  if (p.t === 'stats') return out_(stats_(p));
   if (p.t === 'chat' || p.t === 'report') {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -207,7 +208,7 @@ function chatFor_(rooms) {
 
 // «Підсумок»: скільки учнів встановили додаток, як часто й скільки хвилин ним користуються.
 // Тестовий акаунт (клас TEST) не враховується.
-function summary_() {
+function statsData_() {
   var ss = ss_();
   var pr = sheet_().getDataRange().getValues().slice(1).filter(function (r) { return r[0] && String(r[3]) !== 'TEST'; });
   var us = ss.getSheetByName('Використання');
@@ -227,7 +228,11 @@ function summary_() {
   var list = Object.keys(per).map(function (k) { return per[k]; });
   var kidDays = ur.length, totN = 0, totM = 0;
   list.forEach(function (p) { totN += p.n; totM += p.m; });
-  var r1 = function (x) { return Math.round(x * 10) / 10; };
+  return {today: today, week: week, list: list, byDay: byDay, kidDays: kidDays, totN: totN, totM: totM};
+}
+var r1 = function (x) { return Math.round(x * 10) / 10; };
+function summary_() {
+  var ss = ss_(), S = statsData_(), today = S.today, week = S.week, list = S.list, byDay = S.byDay, kidDays = S.kidDays, totN = S.totN, totM = S.totM;
   var sh = ss.getSheetByName('Підсумок') || ss.insertSheet('Підсумок');
   sh.clear();
   var top = [
@@ -255,4 +260,27 @@ function summary_() {
   sh.getRange(at, 1, 1, 4).setValues([['Дата', 'Учнів заходило', 'Запусків', 'Хвилин']]).setFontWeight('bold').setBackground('#D9ECFF');
   if (days.length) sh.getRange(at + 1, 1, days.length, 4).setValues(days.map(function (k) { return [k, byDay[k].kids, byDay[k].n, byDay[k].m]; }));
   sh.autoResizeColumns(1, head.length);
+}
+
+// Статистика для тестового режиму додатку: лише з кодом доступу (аркуш «Налаштування», клітинка B2).
+function statsKey_() {
+  var sh = tab_('Налаштування', ['Чат увімкнено', 'ТАК']);
+  if (String(sh.getRange(2, 1).getValue()) !== 'Код статистики') sh.getRange(2, 1).setValue('Код статистики');
+  var k = String(sh.getRange(2, 2).getValue()).replace(/^'/, '').trim();
+  if (!/^\d{6}$/.test(k)) { k = String(100000 + Math.floor(Math.random() * 900000)); sh.getRange(2, 2).setValue("'" + k); }
+  return k;
+}
+function stats_(p) {
+  if (String(p.key || '') !== statsKey_()) return {ok:false, why:'key'};
+  var S = statsData_();
+  var kids = S.list.map(function (x) {
+    return {name: x.name, cls: String(x.cls), v: String(x.v), first: x.first, last: x.last, days: x.days, n: x.n, m: x.m, tn: x.tn, tm: x.tm, lvl: x.lvl, xp: x.xp};
+  }).sort(function (a, b) { return b.m - a.m; });
+  var days = Object.keys(S.byDay).sort().reverse().slice(0, 30).map(function (k) { var b = S.byDay[k]; return {d: k, kids: b.kids, n: b.n, m: b.m}; });
+  return {ok:true, at: new Date().toISOString(), today: S.today,
+    total: kids.length,
+    todayKids: kids.filter(function (x) { return x.last === S.today; }).length,
+    weekKids: kids.filter(function (x) { return x.last >= S.week; }).length,
+    avgN: S.kidDays ? r1(S.totN / S.kidDays) : 0, avgM: S.kidDays ? r1(S.totM / S.kidDays) : 0, totM: S.totM,
+    kids: kids, days: days};
 }
