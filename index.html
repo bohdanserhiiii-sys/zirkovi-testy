@@ -230,6 +230,13 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
+.bsg{display:grid;grid-template-columns:18px repeat(6,1fr);gap:4px;width:100%;max-width:360px;margin:0 auto}
+.bsg.sm{max-width:220px;gap:2px}.bsg .lb{display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--muted,#888)}
+.bc{aspect-ratio:1;border:2px solid var(--line);border-radius:8px;background:var(--card);padding:0;font-size:18px;line-height:1;display:grid;place-items:center}
+.bsg.sm .bc{border-width:1px;border-radius:5px;font-size:12px}
+.bc.ship{background:#7C8BA8;border-color:#5A6A88}.bc.ship.sel{background:var(--sun);border-color:var(--sun)}
+.bc.hit{background:#FFD9C7;border-color:var(--bad)}.bc.sunk{background:var(--bad);border-color:var(--bad)}.bc.miss{background:var(--line);color:var(--ink)}
+.bc.pend,.acell.pend{opacity:.5}.bc:not(:disabled){cursor:pointer}
 .agrid{display:grid;gap:6px;width:100%;margin:0 auto}
 .acell{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:var(--rs);background:var(--card);font-weight:800;font-family:var(--display);color:var(--ink);padding:0;line-height:1;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none}
 .acell.done{background:var(--good-soft);border-color:var(--good);opacity:.75}
@@ -279,7 +286,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.16";
+const APP_VERSION="1.17";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -452,7 +459,7 @@ function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,c
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
   mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:VSEND,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
 // Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
-const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl","att"];
+const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl","att","gw","learnDay"];
 function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
   BK_KEYS.forEach(k=>o[k]=P[k]);o.misses=(P.misses||[]).slice(0,20);o.days=(P.days||[]).slice(-400);
   const s=JSON.stringify(o);return s.length<45000?s:""}catch(e){return ""}}
@@ -775,6 +782,7 @@ function home(){
   ${goalHtml()}
   ${warmRow()}
   ${attRow()}
+  ${gamesRow()}
   ${P.mq.length?`<button class="row" id="fix"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🔁</span><span class="grow"><span class="t">Робота над помилками</span><span class="topics">${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")} · відповідай правильно двічі — і питання зникне</span></span><span aria-hidden="true">›</span></button>`:''}
   <div class="list2">${(DB.future||[]).slice(0,1).map(w=>{const d=wkStart(w);return `<div class="row" style="cursor:default;opacity:.7"><span class="ic">🔒</span><span class="grow"><span class="t">${weekLabel(w)}</span><span class="topics">Відкриється ${d===dkey(new Date(nowD().getTime()+864e5))?"завтра":"в понеділок"}, ${d.slice(8)}.${d.slice(5,7)}</span></span></div>`}).join('')}${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
@@ -799,7 +807,7 @@ function home(){
   $('hero').onclick=()=>heroScreen();
   $('lbd').onclick=()=>board("all");
   $('col').onclick=collection;$('par').onclick=parents;$('tps').onclick=topicSubjects;
-  if($('wrm'))$('wrm').onclick=warmup;if($('att'))$('att').onclick=attMenu;if($('fix'))$('fix').onclick=fixMistakes;
+  if($('wrm'))$('wrm').onclick=warmup;if($('att'))$('att').onclick=attMenu;if($('gms'))$('gms').onclick=gamesMenu;if($('gms')&&learnedToday()&&Date.now()-GL.at>60000)gRefresh().then(()=>{const b=$('gms');if(b){const t=document.createElement('div');t.innerHTML=gamesRow();b.replaceWith(t.firstChild);$('gms').onclick=gamesMenu}});if($('fix'))$('fix').onclick=fixMistakes;
   checkGoal();
   app.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>termScreen(DB.terms.find(t=>t.id===b.dataset.term)));
 }
@@ -1004,6 +1012,192 @@ function attPair(){
     else{lock=true;setTimeout(()=>{a.classList.remove('up');c.classList.remove('up');lock=false},850)}});
 }
 
+/* ---------- Ігри з однокласниками: хрестики-нолики і морський бій ---------- */
+const BSN=6,BS_SIZES=[3,2,2,1,1,1],COLL="АБВГДЕ",REACTS=["👍","😮","😄","🤝","🎉","🤔"];
+const GT={ttt:{e:"❌⭕",name:"Хрестики-нолики"},bs:{e:"⚓",name:"Морський бій"}};
+let GL={games:[],today:0,limit:5,at:0},gPoll=null;
+const learnedToday=()=>P.learnDay===today();
+function gStats(){if(!P.gw||typeof P.gw!=="object")P.gw={};["ttt","bs"].forEach(k=>{P.gw[k]=P.gw[k]||{w:0,l:0,d:0}});if(!P.gseen)P.gseen={};return P.gw}
+async function gApi(params){const q=new URLSearchParams(Object.assign({t:"game",id:P.profile.id},params));return getJSON(P.cfg.lb+"?"+q.toString(),12000)}
+const myTurn=g=>g.status==="active"&&g.turn===g.me;
+const oppName=g=>g.me==="a"?g.bName:g.aName;
+function gBadge(){return GL.games.filter(g=>myTurn(g)||(g.status==="invite"&&g.me==="b")).length}
+async function gRefresh(){if(!P.profile||!P.cfg||!P.cfg.lb)return;try{const d=await gApi({op:"list"});if(d&&d.ok&&Array.isArray(d.games)){GL=Object.assign(d,{at:Date.now()});gRecord()}else GL.at=Date.now()}catch(e){}}
+function gRecord(){const W=gStats();let ch=false;GL.games.forEach(g=>{if(g.status!=="done"||P.gseen[g.gid])return;P.gseen[g.gid]=1;ch=true;
+  const r=g.winner==="draw"||g.winner===""?"d":(g.winner===g.me||(g.type==="ttt"&&g.winner===(g.me==="a"?"X":"O")))?"w":"l";W[g.type][r]++});
+  const ks=Object.keys(P.gseen);if(ks.length>200)ks.slice(0,ks.length-200).forEach(k=>delete P.gseen[k]);if(ch)save()}
+function gamesRow(){const n=gBadge();return `<button class="row" id="gms"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🎮</span><span class="grow"><span class="t">Ігри з однокласниками${n?` <span class="lvl">${n}</span>`:""}</span><span class="topics">${learnedToday()?"Морський бій і хрестики-нолики":"🔒 Відкриються, коли пройдеш сьогодні тест або Розминку дня"}</span></span><span aria-hidden="true">›</span></button>`}
+function gStop(){if(gPoll){clearInterval(gPoll);gPoll=null}}
+
+function gamesMenu(){
+  gStop();
+  if(!learnedToday()){screen(`${topBar()}<h1>🎮 Ігри</h1><div class="reward" style="text-align:center">🔒 Спочатку навчання — потім гра!<br><span class="s">Пройди сьогодні будь-який тест або Розминку дня, і ігри відкриються.</span></div>
+    <button class="cta" id="gw">☀️ Розминка дня</button>`,home);wireBack(home);$('gw').onclick=warmup;return}
+  const W=gStats(),draw=()=>{
+    const inv=GL.games.filter(g=>g.status==="invite"&&g.me==="b"),act=GL.games.filter(g=>g.status==="active").sort((a,b)=>myTurn(b)-myTurn(a)),
+      wait=GL.games.filter(g=>g.status==="invite"&&g.me==="a"),done=GL.games.filter(g=>g.status==="done"||g.status==="declined").slice(0,5);
+    const row=(g,sub,btn)=>`<div class="row" style="cursor:default"><span class="ic">${GT[g.type].e}</span><span class="grow"><span class="t">${esc(oppName(g))}</span><span class="topics">${GT[g.type].name} · ${sub}</span></span>${btn}</div>`;
+    screen(`${topBar(`<span class="pill">🏆 ${W.ttt.w+W.bs.w}</span>`)}<h1>🎮 Ігри з однокласниками</h1>
+    <p class="s">Сьогодні зіграно ${GL.today} з ${GL.limit} ігор з однокласниками · перемог: ❌⭕ ${W.ttt.w}, ⚓ ${W.bs.w}</p>
+    ${inv.length?`<h3>Тебе запрошують</h3><div class="list2">${inv.map(g=>row(g,"запрошення",`<button class="mini" data-acc="${g.gid}">Грати</button><button class="mini" data-dec="${g.gid}" style="background:transparent">✕</button>`)).join('')}</div>`:''}
+    ${act.length?`<h3>Ігри зараз</h3><div class="list2">${act.map(g=>row(g,myTurn(g)?"<b>твій хід!</b>":"хід суперника",`<button class="mini" data-open="${g.gid}">${myTurn(g)?"Ходити":"Відкрити"}</button>`)).join('')}</div>`:''}
+    ${wait.length?`<h3>Чекаємо відповіді</h3><div class="list2">${wait.map(g=>row(g,"запрошення надіслано",`<button class="mini" data-cancel="${g.gid}" style="background:transparent">Скасувати</button>`)).join('')}</div>`:''}
+    <h3>Нова гра з однокласником</h3>
+    <div class="grid3" style="grid-template-columns:1fr 1fr">${["ttt","bs"].map(k=>`<button class="row" data-new="${k}" style="flex-direction:column;gap:4px;padding:12px 4px;text-align:center"${GL.today>=GL.limit?" disabled":""}><span style="font-size:30px">${GT[k].e}</span><span class="t" style="font-size:15px">${GT[k].name}</span></button>`).join('')}</div>
+    ${GL.today>=GL.limit?`<p class="s">На сьогодні ігор з однокласниками досить 🙂 Завтра можна знову! А з комп'ютером — скільки завгодно.</p>`:''}
+    <h3>Без однокласника</h3><div class="list2">
+      <button class="row" id="tttai"><span class="ic">🤖</span><span class="grow"><span class="t">Хрестики-нолики з комп'ютером</span></span><span aria-hidden="true">›</span></button>
+      <button class="row" id="ttt2"><span class="ic">👫</span><span class="grow"><span class="t">Хрестики-нолики вдвох на одному пристрої</span></span><span aria-hidden="true">›</span></button>
+      <button class="row" id="bsai"><span class="ic">🤖</span><span class="grow"><span class="t">Морський бій з комп'ютером</span></span><span aria-hidden="true">›</span></button></div>
+    ${done.length?`<h3>Нещодавні</h3><div class="list2">${done.map(g=>row(g,g.status==="declined"?"не зараз":gResultTxt(g),`<button class="mini" data-open="${g.gid}" style="background:transparent">${g.status==="declined"?"":"👀"}</button>`)).join('')}</div>`:''}`,home);
+    wireBack(home);
+    app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const g=GL.games.find(x=>x.gid===b.dataset.open);if(g&&g.status!=="declined")gameScreen(g)});
+    app.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const g=GL.games.find(x=>x.gid===b.dataset.acc);if(g.type==="bs")bsPlace(ships=>gAnswer(g,true,ships),"Розстав свої кораблі, щоб прийняти гру");else gAnswer(g,true)});
+    app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>gAnswer(GL.games.find(x=>x.gid===b.dataset.dec),false));
+    app.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await gApi({op:"resign",gid:b.dataset.cancel})}catch(e){}await gRefresh();draw()});
+    app.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>pickOpponent(b.dataset.new));
+    $('tttai').onclick=()=>tttLocal("ai");$('ttt2').onclick=()=>tttLocal("two");$('bsai').onclick=()=>bsPlace(ships=>bsAi(ships));
+  };
+  draw();gRefresh().then(()=>{if($('tttai'))draw()});
+}
+function gResultTxt(g){if(g.winner==="draw")return "нічия 🤝";const won=g.winner===g.me||(g.type==="ttt"&&g.winner===(g.me==="a"?"X":"O"));return won?"ти переміг 🏆":"переміг суперник"}
+async function gAnswer(g,yes,ships){
+  try{const d=await gApi({op:"answer",gid:g.gid,accept:yes?"1":"0",ships:ships?JSON.stringify(ships):""});
+    if(d&&d.ok){if(yes){await gRefresh();return gameScreen(d.game)}}
+    else if(d&&d.err==="limit")alertBox("На сьогодні ігор з однокласниками досить 🙂 Завтра можна знову!");}catch(e){alertBox("Немає зв'язку. Спробуй ще раз.")}
+  await gRefresh();gamesMenu();
+}
+function alertBox(t){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div><p class="t">${esc(t)}</p><button class="cta" id="abok">Добре</button></div>`;document.body.appendChild(m);m.querySelector('#abok').onclick=()=>m.remove()}
+async function pickOpponent(type){
+  screen(`${topBar()}<h1>${GT[type].e} З ким граємо?</h1><p class="s">Обери однокласника — йому прийде запрошення.</p><div class="list2" id="opl"><p class="s">Завантаження…</p></div>`,gamesMenu);wireBack(gamesMenu);
+  try{const lb=await fetchBoard();P.lb=lb}catch(e){}
+  const list=((P.lb&&P.lb.players)||[]).filter(r=>r.id!==P.profile.id&&!isTestName(r)&&String(r.cls)===normCls(P.profile.cls)).sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last,"uk"));
+  if(!$('opl'))return;
+  $('opl').innerHTML=list.length?list.map(r=>`<button class="row" data-op="${esc(r.id)}"><span class="ic">${esc(r.face||"⭐")}</span><span class="grow"><span class="t">${esc(r.first+" "+r.last)}</span></span><span aria-hidden="true">›</span></button>`).join(''):`<p class="s">Поки що в класі нікого немає. Пограй з комп'ютером!</p>`;
+  app.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{const r=list.find(x=>x.id===b.dataset.op);
+    const send=async ships=>{try{const d=await gApi({op:"invite",type,to:r.id,toName:r.first+" "+r.last,name:fullName(P.profile),cls:normCls(P.profile.cls),ships:ships?JSON.stringify(ships):""});
+      if(d&&d.ok){await gRefresh();alertBox(`Запрошення надіслано! Коли ${r.first} прийме його, гра з'явиться в «Ігри зараз».`);return gamesMenu()}
+      alertBox(d&&d.err==="limit"?"На сьогодні ігор з однокласниками досить 🙂":d&&d.err==="exists"?"З цим однокласником така гра вже є — відкрий її в списку.":"Не вдалося надіслати. Спробуй ще раз.")}catch(e){alertBox("Немає зв'язку. Спробуй ще раз.")}gamesMenu()};
+    if(type==="bs")bsPlace(send,"Розстав кораблі — і надішлемо запрошення");else send()});
+}
+
+/* --- екран гри з однокласником --- */
+function gameScreen(g){
+  gStop();let busy=false,lastReact={};
+  const render=()=>{
+    const mt=myTurn(g),fin=g.status==="done",sub=fin?gResultTxt(g):g.status==="invite"?"чекаємо, поки суперник прийме":mt?"<b>Твій хід!</b>":"Хід суперника… чекаємо";
+    const R=g.react||{},op=g.me==="a"?"b":"a",opR=R[op]&&Date.now()-R[op].t<60000?R[op].e:"";
+    screen(`${topBar(`<span class="pill">${GT[g.type].e}</span>`)}<h1 style="font-size:22px" id="gm-${g.gid}">${GT[g.type].name}: ти і ${esc(oppName(g))}</h1>
+    <p class="t" style="margin:0" id="gsub">${sub} ${opR?`<span style="font-size:26px">${opR}</span>`:''}</p>
+    ${g.type==="ttt"?tttBoardHtml(g.board,mt&&!fin):bsBoardsHtml(g,mt&&!fin)}
+    ${!fin&&g.status==="active"?`<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">${REACTS.map(e=>`<button class="mini" data-re="${e}" style="font-size:22px;padding:4px 8px">${e}</button>`).join('')}</div>
+    <button class="link" id="gres" style="justify-self:center">Здатися</button>`:`<button class="cta" id="gback">До ігор</button>`}`,gamesMenu);
+    wireBack(gamesMenu);if($('gback'))$('gback').onclick=gamesMenu;
+    if(fin){gRefresh();if(g.winner===g.me||(g.type==="ttt"&&g.winner===(g.me==="a"?"X":"O"))){confetti();say("Перемога!")}}
+    app.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>{gApi({op:"react",gid:g.gid,e:b.dataset.re}).catch(()=>{});b.style.transform="scale(1.3)";setTimeout(()=>b.style.transform="",300)});
+    if($('gres'))$('gres').onclick=()=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div><p class="t">Точно здатися? Перемога дістанеться суперникові.</p><button class="cta" id="ry">Так, здаюся</button><button class="cta ghost" id="rn">Ні, граю далі</button></div>`;document.body.appendChild(m);
+      m.querySelector('#rn').onclick=()=>m.remove();m.querySelector('#ry').onclick=async()=>{m.remove();try{const d=await gApi({op:"resign",gid:g.gid});if(d&&d.game)g=d.game}catch(e){}render()}};
+    app.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{if(busy||!myTurn(g))return;busy=true;b.classList.add('pend');
+      try{const d=await gApi({op:"move",gid:g.gid,cell:b.dataset.c});if(d&&d.game)g=d.game;
+        if(d&&d.res)say(d.res==="s"?"Потопив корабель!":d.res==="h"?"Влучив!":"Мимо");}catch(e){alertBox("Немає зв'язку. Спробуй ще раз.")}
+      busy=false;render()});
+  };
+  render();
+  gPoll=setInterval(async()=>{if(!$('gm-'+g.gid)){gStop();return}if(document.visibilityState!=="visible"||busy||myTurn(g))return;
+    if(g.status==="done"){gStop();return}
+    try{const d=await gApi({op:"get",gid:g.gid});if(d&&d.game&&$('gm-'+g.gid)&&!busy){const ch=d.game.upd!==g.upd;g=d.game;if(ch){render();if(myTurn(g))say("Твій хід!")}}}catch(e){}},2500);
+}
+function tttBoardHtml(b,active){return `<div class="agrid ttt" style="grid-template-columns:repeat(3,1fr);max-width:330px">${b.map((x,i)=>`<button class="acell" ${active&&!x?`data-c="${i}"`:"disabled"} style="font-size:54px;color:${x==="X"?"var(--acc)":"var(--bad)"}">${x==="X"?"✕":x==="O"?"○":""}</button>`).join('')}</div>`}
+function bsGrid(cellFn,small,click){return `<div class="bsg${small?' sm':''}"><span></span>${[...COLL].map(c=>`<span class="lb">${c}</span>`).join('')}${[...Array(BSN)].map((_,r)=>`<span class="lb">${r+1}</span>`+[...Array(BSN)].map((_,q)=>{const i=r*BSN+q,c=cellFn(i);return `<button class="bc ${c.cls||''}" ${click&&c.can?`data-c="${i}"`:"disabled"} aria-label="${COLL[q]}${r+1}">${c.t||""}</button>`}).join('')).join('')}</div>`}
+function bsBoardsHtml(g,active){
+  const S=g.shots||{me:{},op:{}},mine={};(g.myShips||[]).forEach(s=>s.forEach(c=>mine[c]=1));const opS={};(g.opShips||[]).forEach(s=>s.forEach(c=>opS[c]=1));
+  const enemy=i=>{const s=S.me[i];return s==="s"?{cls:"sunk",t:"🔥"}:s==="h"?{cls:"hit",t:"💥"}:s==="m"?{cls:"miss",t:"•"}:s==="x"?{cls:"miss",t:""}:opS[i]?{cls:"ship"}:{can:true}};
+  const own=i=>{const s=S.op[i];return s==="s"?{cls:"sunk",t:"🔥"}:s==="h"?{cls:"hit",t:"💥"}:s==="m"?{cls:"miss",t:"•"}:mine[i]?{cls:"ship"}:{cls:s==="x"?"miss":""}};
+  return `<p class="s" style="margin:0">Поле суперника${active?" — натисни, куди стріляти":""} · потоплено ${(g.sunkOp||[]).length} з ${BS_SIZES.length}</p>${bsGrid(enemy,false,active)}
+  <p class="s" style="margin:0">Моє поле</p>${bsGrid(own,true,false)}`;
+}
+
+/* --- розстановка кораблів --- */
+function bsRandom(){for(let t=0;t<500;t++){const occ=new Set(),ships=[];let ok=true;
+  for(const L of BS_SIZES){let placed=false;for(let k=0;k<100&&!placed;k++){const h=Math.random()<.5,r=Math.floor(Math.random()*(h?BSN:BSN-L+1)),q=Math.floor(Math.random()*(h?BSN-L+1:BSN));
+    const cells=[...Array(L)].map((_,j)=>h?r*BSN+q+j:(r+j)*BSN+q);if(cells.every(c=>!bsNear(c,occ))){cells.forEach(c=>occ.add(c));ships.push(cells);placed=true}}if(!placed){ok=false;break}}
+  if(ok)return ships}return null}
+function bsNear(c,occ){const r=Math.floor(c/BSN),q=c%BSN;for(let dr=-1;dr<=1;dr++)for(let dq=-1;dq<=1;dq++){const rr=r+dr,qq=q+dq;if(rr>=0&&qq>=0&&rr<BSN&&qq<BSN&&occ.has(rr*BSN+qq))return true}return false}
+function bsPlace(done,title){
+  let ships=bsRandom(),sel=-1;
+  const draw=()=>{const own={};ships.forEach((s,k)=>s.forEach(c=>own[c]=k));
+    screen(`${topBar('')}<h1 style="font-size:22px">⚓ ${esc(title||"Розстав кораблі")}</h1>
+    <p class="s">Кораблі: 1 трипалубний, 2 двопалубні, 3 однопалубні. Вони не можуть торкатися. ${sel>=0?"<b>Натисни порожню клітинку, куди перенести корабель, або «Повернути».</b>":"Натисни корабель, щоб перенести його, або «Перемішати»."}</p>
+    ${bsGrid(i=>own[i]!=null?{cls:"ship"+(own[i]===sel?" sel":""),can:true}:{can:sel>=0},false,true)}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="cta ghost" id="bmix">🔀 Перемішати</button><button class="cta ghost" id="brot"${sel<0||ships[sel].length<2?" disabled":""}>↻ Повернути</button></div>
+    <button class="cta" id="bok">Готово ✓</button>`,gamesMenu);
+    wireBack(gamesMenu);$('bmix').onclick=()=>{ships=bsRandom();sel=-1;draw()};
+    $('brot').onclick=()=>{const s=ships[sel],a=s[0],h=s.length>1&&s[1]-s[0]===1;const n=s.map((_,j)=>h?a+j*BSN:a+j);if(bsFits(n,sel,ships)){ships[sel]=n;draw()}else alertBox("Тут повернути не вийде — заважає край поля або інший корабель.")};
+    $('bok').onclick=()=>done(ships);
+    app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=+b.dataset.c;if(own[c]!=null){sel=own[c]===sel?-1:own[c];return draw()}
+      if(sel<0)return;const s=ships[sel],h=s.length>1&&s[1]-s[0]===1,n=s.map((_,j)=>h?c+j:c+j*BSN);
+      if(h&&Math.floor(n[n.length-1]/BSN)!==Math.floor(c/BSN)||n[n.length-1]>=BSN*BSN||!bsFits(n,sel,ships)){shake(b);return}ships[sel]=n;sel=-1;draw()});
+  };draw();
+}
+function bsFits(cells,skip,ships){if(cells.some(c=>c<0||c>=BSN*BSN))return false;const r0=Math.floor(cells[0]/BSN);
+  const horiz=cells.length>1&&cells[1]-cells[0]===1;if(horiz&&cells.some(c=>Math.floor(c/BSN)!==r0))return false;
+  const occ=new Set(ships.flatMap((s,k)=>k===skip?[]:s));return !cells.some(c=>bsNear(c,occ))}
+
+/* --- хрестики-нолики без інтернету: з комп'ютером або вдвох --- */
+function tttWinner(b){const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];for(const[a,c,d]of L)if(b[a]&&b[a]===b[c]&&b[a]===b[d])return b[a];return b.every(x=>x)?"draw":""}
+function tttAiMove(b){const free=b.map((x,i)=>x?-1:i).filter(i=>i>=0);
+  const tryW=m=>free.find(i=>{const t=b.slice();t[i]=m;return tttWinner(t)===m});
+  let c=tryW("O");if(c!=null)return c;c=tryW("X");if(c!=null&&Math.random()<.85)return c;   // інколи «помиляється», щоб дитина могла виграти
+  if(!b[4]&&Math.random()<.7)return 4;const cor=[0,2,6,8].filter(i=>!b[i]);if(cor.length&&Math.random()<.6)return cor[Math.floor(Math.random()*cor.length)];
+  return free[Math.floor(Math.random()*free.length)]}
+function tttLocal(mode){
+  let b=Array(9).fill(""),turn="X",fin="",first=mode==="ai"&&Math.random()<.5?"O":"X";turn=first;
+  const W=gStats();
+  const draw=()=>{const who=mode==="ai"?(turn==="X"?"Твій хід (✕)":"Комп'ютер думає…"):(turn==="X"?"Хід ✕":"Хід ○");
+    const sub=fin?(fin==="draw"?"Нічия 🤝":mode==="ai"?(fin==="X"?"Ти переміг! 🏆":"Цього разу переміг комп'ютер 🤖"):(fin==="X"?"Переміг ✕ 🏆":"Переміг ○ 🏆")):who;
+    screen(`${topBar(`<span class="pill">${mode==="ai"?"🤖":"👫"}</span>`)}<h1 style="font-size:22px">❌⭕ ${mode==="ai"?"Хрестики-нолики з комп'ютером":"Хрестики-нолики вдвох"}</h1>
+    <p class="t" style="margin:0">${sub}</p>${tttBoardHtml(b,!fin&&(mode==="two"||turn==="X"))}
+    ${fin?`<button class="cta" id="tag">Ще раз</button><button class="cta ghost" id="tbk">До ігор</button>`:''}`,gamesMenu);
+    wireBack(gamesMenu);
+    if(fin){$('tag').onclick=()=>tttLocal(mode);$('tbk').onclick=gamesMenu}
+    app.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>move(+x.dataset.c));
+  };
+  const end=()=>{fin=tttWinner(b);if(!fin)return false;
+    if(mode==="ai"){W.ttt[fin==="X"?"w":fin==="draw"?"d":"l"]++;save();if(fin==="X"){confetti();say("Перемога!")}}else if(fin!=="draw")confetti();return true};
+  const move=c=>{if(fin||b[c])return;b[c]=turn;if(!end()){turn=turn==="X"?"O":"X"}draw();
+    if(mode==="ai"&&!fin&&turn==="O")setTimeout(ai,600)};
+  const ai=()=>{if(fin||!app.querySelector('.ttt'))return;b[tttAiMove(b)]="O";if(!end())turn="X";draw()};
+  draw();if(mode==="ai"&&turn==="O")setTimeout(ai,700);
+}
+
+/* --- морський бій з комп'ютером --- */
+function bsAi(myShips){
+  const opShips=bsRandom(),me={},op={},sunkOp=[],sunkMe=[];let turn=Math.random()<.5?"me":"ai",fin="",busy=false,last="",hunt=[];
+  const W=gStats();
+  const shoot=(shots,ships,sunk,c)=>{const s=ships.find(x=>x.includes(c));if(!s){shots[c]="m";return "m"}shots[c]="h";
+    if(s.every(x=>shots[x])){s.forEach(x=>shots[x]="s");sunk.push(s);
+      s.forEach(x=>{const r=Math.floor(x/BSN),q=x%BSN;for(let dr=-1;dr<=1;dr++)for(let dq=-1;dq<=1;dq++){const rr=r+dr,qq=q+dq;if(rr>=0&&qq>=0&&rr<BSN&&qq<BSN&&!shots[rr*BSN+qq])shots[rr*BSN+qq]="x"}});return "s"}return "h"};
+  const view=()=>({type:"bs",me:"a",status:fin?"done":"active",turn:turn==="me"?"a":"b",shots:{me,op},myShips,sunkOp,opShips:fin?opShips:null});
+  const draw=()=>{const sub=fin?(fin==="me"?"Ти переміг! 🏆":"Цього разу переміг комп'ютер 🤖"):turn==="me"?"<b>Твій хід!</b> "+last:"Комп'ютер стріляє… "+last;
+    screen(`${topBar('<span class="pill">🤖</span>')}<h1 style="font-size:22px" id="bsai-scr">⚓ Морський бій з комп'ютером</h1><p class="t" style="margin:0">${sub}</p>
+    ${bsBoardsHtml(view(),!fin&&turn==="me"&&!busy)}${fin?`<button class="cta" id="bag">Ще раз</button><button class="cta ghost" id="bbk">До ігор</button>`:''}`,gamesMenu);
+    wireBack(gamesMenu);if(fin){$('bag').onclick=()=>bsPlace(s=>bsAi(s));$('bbk').onclick=gamesMenu}
+    app.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{if(fin||turn!=="me"||busy)return;const c=+x.dataset.c;if(me[c])return;
+      const r=shoot(me,opShips,sunkOp,c);last=r==="s"?"Потопив корабель! 🔥":r==="h"?"Влучив! 💥":"Мимо.";say(r==="s"?"Потопив корабель!":r==="h"?"Влучив!":"Мимо");
+      if(sunkOp.length===opShips.length){fin="me";W.bs.w++;save();confetti();say("Перемога!")}else if(r==="m"){turn="ai";setTimeout(ai,900)}draw()});
+  };
+  const aiPick=()=>{hunt=hunt.filter(c=>!op[c]);
+    const hits=Object.keys(op).filter(k=>op[k]==="h").map(Number);
+    if(hits.length){const cand=[];const hz=hits.length>1&&Math.floor(hits[0]/BSN)===Math.floor(hits[1]/BSN),vt=hits.length>1&&!hz;
+      hits.forEach(h=>{const r=Math.floor(h/BSN),q=h%BSN;[[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr,dq])=>{if(hz&&dr)return;if(vt&&dq)return;const rr=r+dr,qq=q+dq,k=rr*BSN+qq;if(rr>=0&&qq>=0&&rr<BSN&&qq<BSN&&!op[k])cand.push(k)})});
+      if(cand.length)return cand[Math.floor(Math.random()*cand.length)]}
+    const free=[...Array(BSN*BSN).keys()].filter(c=>!op[c]);return free[Math.floor(Math.random()*free.length)]};
+  const ai=()=>{if(fin||!$('bsai-scr'))return;const c=aiPick(),r=shoot(op,myShips,sunkMe,c);
+    last=`(${COLL[c%BSN]}${Math.floor(c/BSN)+1}: ${r==="s"?"потопив твій корабель":r==="h"?"влучив":"мимо"})`;
+    if(sunkMe.length===myShips.length){fin="ai";W.bs.l++;save()}else if(r==="m")turn="me";else setTimeout(ai,900);draw()};
+  draw();if(turn==="ai")setTimeout(ai,900);
+}
+
 function warmRow(){
   const d=P.warm[today()];
   return `<button class="row" id="wrm"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">☀️</span><span class="grow"><span class="t">Розминка дня</span><span class="topics">${d!=null?`Сьогодні вже зроблено ${starStr(d)} · можна ще раз`:"5 питань із минулих тижнів, щоб нічого не забулося"}</span></span>${d!=null?'<span class="stars">✓</span>':'<span aria-hidden="true">›</span>'}</button>`;
@@ -1126,7 +1320,7 @@ function result(){
     const lg=P.log[q._k]||{ok:0,all:0};lg.all++;if(results[i])lg.ok++;P.log[q._k]=lg;
     const sx=P.sx[q._k]||{xp:0};sx.xp+=g;P.sx[q._k]=sx});
   const bonus=st*5;gained+=bonus;
-  P.xp+=gained;P.stars+=score;P.best[ctx.key]=Math.max(P.best[ctx.key]||0,st);markDay();
+  P.xp+=gained;P.stars+=score;P.best[ctx.key]=Math.max(P.best[ctx.key]||0,st);markDay();P.learnDay=today();
   const wk=weekId();if(P.wk!==wk){P.wk=wk;P.ws=0}P.ws+=score;
   const wl=P.wl[wk]||(P.wl[wk]={all:0,ok:0,s:{},t:{}});wl.st=(wl.st||0)+score;
   round.forEach((q,i)=>{const ok=!!results[i];wl.all++;if(ok)wl.ok++;
