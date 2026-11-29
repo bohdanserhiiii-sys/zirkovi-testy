@@ -230,7 +230,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
-.agrid{display:grid;gap:6px;width:100%}
+.agrid{display:grid;gap:6px;width:100%;margin:0 auto}
 .acell{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:var(--rs);background:var(--card);font-weight:800;font-family:var(--display);color:var(--ink);padding:0;line-height:1;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none}
 .acell.done{background:var(--good-soft);border-color:var(--good);opacity:.75}
 .acell.hint{background:var(--sun);border-color:var(--sun)}
@@ -279,7 +279,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.15";
+const APP_VERSION="1.16";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -419,6 +419,12 @@ let backFn=null,onHome=false;
 function screen(html,back){backFn=back||null;onHome=false;if(typeof homeFx==="function")homeFx(false);app.innerHTML=html;window.scrollTo(0,0)}
 window.ztBack=function(){const ov=document.querySelector('.modal,.hsplash');if(ov){ov.remove();return}if(backFn){backFn();return}if(AB&&AB.exit)AB.exit()};
 const topBar=(right)=>`<div class="top"><button class="back" id="bk">‹ Назад</button><span class="grow"></span>${right||`<span class="pill">★ ${P.stars}</span>`}</div>`;
+// Ігрове поле завжди вміщається на екран без прокручування (планшети, альбомна орієнтація)
+function fitGrids(){app.querySelectorAll('.agrid').forEach(g=>{g.style.maxWidth="";const top=g.getBoundingClientRect().top+window.scrollY;
+  const avail=window.innerHeight-top-16,h=g.offsetHeight;if(h>avail&&avail>120)g.style.maxWidth=Math.floor(g.offsetWidth*avail/h)+"px";
+  const cw=(g.querySelector('.acell')||{}).offsetWidth||0;g.style.setProperty('--cw',cw+'px')})}
+window.addEventListener('resize',()=>setTimeout(fitGrids,60));
+new MutationObserver(()=>{if(app.querySelector('.agrid'))requestAnimationFrame(fitGrids)}).observe(document.getElementById('app'),{childList:true});
 function wireBack(fn){const b=$('bk');if(b)b.onclick=fn}
 
 /* ---------- Data ---------- */
