@@ -267,8 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.6";
-const STATS_SHEET="https://docs.google.com/spreadsheets/d/1PMbF4EEBXutPE3ometx1nO-wrO5aezpDyZx55FPPs48/edit";
+const APP_VERSION="1.7";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -718,9 +717,9 @@ function home(){
   const weekDays=days.map((d,i)=>{const x=new Date(dnow);x.setDate(dnow.getDate()-dow+i);return `<span class="${P.days.includes(dkey(x))?'on':''}">${d}</span>`}).join('');
   const months=[];DB.weeks.forEach(w=>{let m=months.find(x=>x.name===w.month);if(!m){m={name:w.month,weeks:[]};months.push(m)}m.weeks.push(w)});
   const lvl=levelOf(P.xp),cur=xpFor(lvl),nxt=xpFor(lvl+1);
-  const upd=P.cfg&&P.cfg.apk&&AB&&P.cfg.apk.version&&P.cfg.apk.version!==APP_VERSION;
+  const upd=P.cfg&&P.cfg.apk&&AB&&P.cfg.apk.version&&vGt(P.cfg.apk.version,shellVer());
   screen(`
-  ${upd?`<div class="banner">🎁 Є нова версія додатка<button id="upd">Оновити</button></div>`:''}
+  ${upd?`<div class="banner">🎁 Є нова версія додатка<button id="upd">Оновити</button></div>`:CODE_READY?`<div class="banner">✨ Додаток оновився<button id="cup">Відкрити нову версію</button></div>`:''}
   ${isMyBirthday()?`<div class="hol" style="background:linear-gradient(120deg,var(--sun),var(--acc-soft))"><span class="ic">🎉</span><span class="grow"><span class="t">З днем народження, ${esc(P.profile.first)}!</span><span class="topics">Бажаємо радості, друзів і багато зірочок ⭐</span></span></div>`:''}
   ${todayEvents().map((ev,i)=>`<button class="hol" data-ev="${i}"><span class="ic">${ev.e}</span><span class="grow"><span class="t">${esc(ev.kind==="holiday"?ev.name:"День народження: "+ev.name)}</span><span class="topics">${ev.kind==="holiday"?(ev.quiz&&!P.hst[ev.id]?`Святковий тест — особлива наліпка ${ev.sticker} лише сьогодні!`:"Цікаві факти про свято"):esc(ev.cat)+" · цікаві факти"}</span></span><span aria-hidden="true">›</span></button>`).join('')}
   ${classmates().filter(r=>r.bd===md(nowD())).map(r=>`<div class="hol"><span class="ic">🎂</span><span class="grow"><span class="t">Сьогодні день народження: ${esc(r.first+" "+r.last)}!</span><span class="topics">Привітай однокласника</span></span><button class="mini" data-bdg="${esc(r.id)}">💌 Привітати</button></div>`).join('')}
@@ -746,6 +745,7 @@ function home(){
   <div class="foot"><button class="link" id="par">Для батьків</button><span class="s" style="font-size:12px;align-self:center;opacity:.7">автор: BSA</span></div>`,null);
   onHome=true;homeFx(true);
   if(upd)$('upd').onclick=()=>openExternal(P.cfg.apk.url);
+  if($('cup'))$('cup').onclick=()=>{location.replace("index.html")};
   const evs=todayEvents();
   app.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>eventSplash(evs[+b.dataset.ev]));
   app.querySelectorAll('[data-bdg]').forEach(b=>b.onclick=()=>greetModal(classmates().find(r=>r.id===b.dataset.bdg)));
@@ -969,14 +969,40 @@ function parents(){
   ${P.misses.length?P.misses.slice(0,12).map(m=>`<div class="miss">${esc(m.q)}<br>Відповідь: <b>${esc(m.a)}</b></div>`).join(''):'<p class="s">Поки що помилок немає.</p>'}
   <p class="s">Прогрес зберігається на цьому пристрої, а його резервна копія — на сервері. На новому телефоні введіть те саме ім'я, прізвище й клас — додаток запропонує відновити прогрес. В рейтинг класу потрапляють ім'я, прізвище, клас і бали.</p>
   ${P.profile.test?`<h3>🧪 Тестовий режим</h3>
-  <button class="row" id="sts"><span class="ic">📊</span><span class="grow"><span class="t">Статистика додатку</span><span class="topics">Скільки дітей встановили, як часто й скільки хвилин заходять (Google-таблиця, вкладка «Підсумок»)</span></span><span aria-hidden="true">›</span></button>
+  <button class="row" id="sts"><span class="ic">📊</span><span class="grow"><span class="t">Статистика додатку</span><span class="topics">Скільки дітей користуються, як часто і скільки хвилин</span></span><span aria-hidden="true">›</span></button>
   <button class="row" id="prv"><span class="ic">🎄</span><span class="grow"><span class="t">Переглянути свята</span><span class="topics">${PREVIEW?"Зараз показую: "+esc((DB.holidays.find(h=>h.id===PREVIEW)||{}).name||""):"Як виглядатиме додаток у святкові дні"}</span></span><span aria-hidden="true">›</span></button>`:''}
 `,home);
   wireBack(home);
-  if($('sts'))$('sts').onclick=()=>openExternal(STATS_SHEET);
+  if($('sts'))$('sts').onclick=()=>statsScreen();
   if($('prv'))$('prv').onclick=previewList;
 }
 
+// Статистика використання — лише для тестового режиму, з кодом доступу
+async function statsScreen(){
+  const url=P.cfg&&P.cfg.lb;
+  const ask=(err)=>{screen(`${topBar('')}<div><h1>📊 Статистика</h1><p class="s">Введіть код доступу до статистики (6 цифр).</p></div>
+    <label class="field">Код<input id="sk" inputmode="numeric" maxlength="6" autocomplete="off"></label><p class="err">${err||""}</p>
+    <button class="cta" id="skg">Показати</button>`,parents);wireBack(parents);
+    $('skg').onclick=()=>{P.statsKey=$('sk').value.trim();save();statsScreen()}};
+  if(!P.statsKey){ask();return}
+  screen(`${topBar('')}<h1>📊 Статистика</h1><p class="s">Завантажую…</p>`,parents);wireBack(parents);
+  let d=null;try{d=await getJSON(url+"?t=stats&key="+encodeURIComponent(P.statsKey),20000)}catch(e){}
+  if(backFn!==parents)return;
+  if(!d){screen(`${topBar('')}<h1>📊 Статистика</h1><p class="s">Немає зв'язку із сервером. Спробуйте пізніше.</p>`,parents);wireBack(parents);return}
+  if(!d.ok){delete P.statsKey;save();ask("Код неправильний");return}
+  const fd=x=>x?String(x).slice(8,10)+"."+String(x).slice(5,7):"—";
+  const mx=Math.max(1,...d.days.slice(0,14).map(x=>x.m));
+  screen(`${topBar('')}<div><h1>📊 Статистика</h1><p class="s">Оновлено ${esc(new Date(d.at).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))} · тестовий акаунт не враховується</p></div>
+  <div>${[["Учнів користуються",d.total],["Заходили сьогодні",d.todayKids],["Заходили за 7 днів",d.weekKids],["Запусків на день (на учня)",d.avgN],["Хвилин на день (на учня)",d.avgM],["Хвилин усього",d.totM]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+  <h3>Учні</h3>
+  ${d.kids.length?d.kids.map(k=>`<div class="miss" style="background:transparent;border:1px solid var(--line);color:inherit"><b>${esc(k.name)}</b> · ${esc(k.cls)} · v${esc(k.v||"?")}<br>
+    Днів: ${+k.days} · хв на день: ${k.days?Math.round(k.m/k.days):0} · запусків на день: ${k.days?Math.round(k.n/k.days*10)/10:0}<br>
+    Сьогодні: ${+k.tn} запусків, ${+k.tm} хв · останній раз: ${fd(k.last)}${k.lvl!==""?" · рівень "+esc(k.lvl):""}</div>`).join(''):'<p class="s">Поки що ніхто не заходив.</p>'}
+  <h3>По днях (хвилин усього)</h3>
+  ${d.days.slice(0,14).map(x=>`<div><div style="display:flex;justify-content:space-between"><span class="t">${fd(x.d)}</span><span>${x.kids} уч. · ${x.n} запусків · ${x.m} хв</span></div><div class="bar"><i style="width:${Math.round(x.m/mx*100)}%"></i></div></div>`).join('')||'<p class="s">Немає даних.</p>'}
+  <button class="cta ghost" id="skx">Змінити код доступу</button>`,parents);
+  wireBack(parents);$('skx').onclick=()=>{delete P.statsKey;save();statsScreen()};
+}
 function previewList(){
   screen(`${topBar('')}<div><h1>🧪 Перегляд свят</h1><p class="s">Бачите лише ви. Діти побачать свято тільки в його день.</p></div>
   ${PREVIEW?`<button class="cta ghost" id="pv0">↩︎ Повернути звичайний день</button>`:''}
@@ -986,12 +1012,29 @@ function previewList(){
   app.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{PREVIEW=b.dataset.pv;applyHoliday();delete P.hseen[PREVIEW];home()});
 }
 
+/* ---------- Automatic code updates (APK) ---------- */
+// The APK opens a tiny loader (index.html) that runs the newest cached copy of this page if it is newer
+// than the bundled one (app.html). Here we download the newest page from the site in the background.
+const vGt=(a,b)=>{a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
+const shellVer=()=>{try{return AB&&AB.version?String(AB.version()):APP_VERSION}catch(e){return APP_VERSION}};
+let CODE_READY=null;
+async function codeUpdate(){
+  if(!AB)return;
+  try{const r=await fetch(SITE+"index.html?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;const html=await r.text();
+    const m=html.match(/const APP_VERSION="([\d.]+)"/);
+    if(!m||!vGt(m[1],APP_VERSION)||m[1]===localStorage.getItem("zt-bad")||!/<\/html>\s*$/.test(html)||!html.includes("function boot()"))return;
+    let c=null;try{c=JSON.parse(localStorage.getItem("zt-code")||"null")}catch(e){}
+    if(!c||c.v!==m[1]){localStorage.setItem("zt-code",JSON.stringify({v:m[1],html,at:Date.now()}));localStorage.removeItem("zt-try")}
+    CODE_READY=m[1];if(onHome)home()}catch(e){}
+}
+
 /* ---------- Boot ---------- */
 function boot(){
   load();DB=loadData();
   if(!DB){app.innerHTML=`<h1>Зіркові тести</h1><p>Завантажую питання… Перевір інтернет.</p>`;
     getJSON(SITE+"data/grade2.json",15000).then(d=>{DB=d;try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}FACT=pickFact();countLaunch();applyWorld();home();refreshRemote()}).catch(()=>{app.innerHTML=`<h1>Зіркові тести</h1><p>Не вдалося завантажити питання. Підключись до інтернету і відкрий ще раз.</p>`});return}
   FACT=pickFact();countLaunch();applyWorld();home();refreshRemote();setTimeout(()=>sendUse(false),4000);
+  try{localStorage.removeItem("zt-try")}catch(e){}setTimeout(codeUpdate,6000);
 }
 boot();
 </script>
