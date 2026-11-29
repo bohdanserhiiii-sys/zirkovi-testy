@@ -4,8 +4,8 @@
 // «Привітання» — готові фрази, які діти надсилають одне одному; «Підсумок» — статистика для Сергія;
 // «Резерв» — резервна копія прогресу кожної дитини (для відновлення на новому пристрої).
 var SHEET_ID = '1PMbF4EEBXutPE3ometx1nO-wrO5aezpDyZx55FPPs48';
-var COLS = ['id','first','last','cls','world','face','lvl','xp','stars','m','u','s','mp','up','sp','v','updated','bd'];
-var NUMS = {lvl:1,xp:1,stars:1,m:1,u:1,s:1,mp:1,up:1,sp:1};
+var COLS = ['id','first','last','cls','world','face','lvl','xp','stars','m','u','s','mp','up','sp','v','updated','bd','ws','wk'];
+var NUMS = {lvl:1,xp:1,stars:1,m:1,u:1,s:1,mp:1,up:1,sp:1,ws:1};
 var USE_COLS = ['key','day','id','first','last','cls','launches','minutes','v','updated'];
 var MSG_COLS = ['time','day','cls','from','fromName','to','k'];
 var GREET_COUNT = 8;
@@ -54,11 +54,12 @@ function upsertPlayer_(d, id) {
   var row = COLS.map(function (c) {
     if (c === 'updated') return new Date();
     if (c === 'bd') return bd;
+    if (c === 'wk') return /^\d{4}-\d{2}-\d{2}$/.test(String(d.wk || '')) ? "'" + d.wk : '';
     if (c === 'v') return "'" + txt_(d.v, 10).replace(/^'/, '');
     return NUMS[c] ? num_(d[c]) : txt_(d[c], c === 'face' ? 16 : 40);
   });
   var sh = sheet_();
-  if (sh.getRange(1, 18).getValue() !== 'bd') sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+  if (sh.getRange(1, COLS.length).getValue() !== COLS[COLS.length - 1]) sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
   var n = sh.getLastRow();
   var ids = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues() : [];
   var at = -1;
@@ -140,6 +141,8 @@ function doGet(e) {
     var o = {};
     COLS.forEach(function (c, i) { o[c] = r[i] instanceof Date ? r[i].toISOString() : r[i]; });
     o.bd = String(o.bd || '').replace(/^'/, '');
+    o.wk = o.wk instanceof Date || /T/.test(String(o.wk)) ? '' : String(o.wk || '').replace(/^'/, '');
+    o.v = ver_(r[15]);
     if (!cls || String(o.cls) === cls) players.push(o);
   });
   var res = {ok:true, players:players};
