@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.10";
+const APP_VERSION="1.11";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -815,16 +815,21 @@ function heroScreen(intro){
 
 function subjects(week){
   screen(`${topBar()}<h1>${weekLabel(week)}</h1>
-  <div class="list2">${Object.entries(week.subjects).map(([k,s])=>{const st=SUBJ_STYLE[k]||SUBJ_STYLE.m;return `<div style="display:grid;gap:6px"><button class="row" data-s="${k}"><span class="ic">${st.ic}</span><span class="grow"><span class="t">${esc(s.name)}</span><span class="topics">${s.topics.map(esc).join(' · ')}</span></span><span class="stars">${starStr(bestOf(week.id,k))}</span></button>
-   ${weekNotes(week,k).length?`<button class="link" data-n="${k}" style="justify-self:start;text-decoration:none">📖 Повторити правила тижня</button>`:''}</div>`}).join('')}</div>`,home);
+  <p class="s">Обери предмет — спершу покажемо, що вивчали, а тоді тест</p>
+  <div class="list2">${Object.entries(week.subjects).map(([k,s])=>{const st=SUBJ_STYLE[k]||SUBJ_STYLE.m;return `<button class="row" data-s="${k}"><span class="ic">${st.ic}</span><span class="grow"><span class="t">${esc(s.name)}</span><span class="topics">${s.topics.length} ${plural(s.topics.length,"тема","теми","тем")}</span></span><span class="stars">${starStr(bestOf(week.id,k))}</span><span aria-hidden="true">›</span></button>`}).join('')}</div>`,home);
   wireBack(home);
-  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;const go=()=>startPool(week.subjects[k].questions.map(q=>Object.assign({_w:week.id,_k:k},q)),PER_ROUND,week.id+"/"+k,()=>subjects(week),go);go()});
-  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const k=b.dataset.n;
-    screen(`${topBar('')}<h1>📖 Повторимо</h1><p class="s">${esc(subjName(k))} · ${weekLabel(week)}</p>
-    ${weekNotes(week,k).map(([tag,items])=>`<h3>${esc(tag)}</h3>`+items.map(x=>`<div class="note">${esc(x)}</div>`).join('')).join('')}
-    <button class="cta" id="go" style="margin-top:auto">Перевірити себе ›</button>`,()=>subjects(week));
-    wireBack(()=>subjects(week));
-    $('go').onclick=()=>{const go=()=>startPool(week.subjects[k].questions.map(q=>Object.assign({_w:week.id,_k:k},q)),PER_ROUND,week.id+"/"+k,()=>subjects(week),go);go()}});
+  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>subjIntro(week,b.dataset.s));
+}
+function subjIntro(week,k){
+  const s=week.subjects[k],st=SUBJ_STYLE[k]||SUBJ_STYLE.m,notes=weekNotes(week,k);
+  screen(`${topBar('')}<h1>${st.ic} ${esc(s.name)}</h1><p class="s">${weekLabel(week)}</p>
+  <h3>Що вивчали цього тижня</h3>
+  <div class="list2">${s.topics.map((t,i)=>`<div class="row" style="cursor:default"><span class="ic">${i+1}</span><span class="grow"><span class="t" style="font-size:16px">${esc(t)}</span></span></div>`).join('')}</div>
+  ${notes.length?`<button class="link" id="nt" style="justify-self:start;text-decoration:none;margin-top:4px">📖 Повторити правила</button><div id="nb" hidden>${notes.map(([tag,items])=>`<h3>${esc(tag)}</h3>`+items.map(x=>`<div class="note">${esc(x)}</div>`).join('')).join('')}</div>`:''}
+  <button class="cta" id="go" style="margin-top:auto">Почати тест ›</button>`,()=>subjects(week));
+  wireBack(()=>subjects(week));
+  if($('nt'))$('nt').onclick=()=>{const nb=$('nb');nb.hidden=!nb.hidden;$('nt').textContent=nb.hidden?"📖 Повторити правила":"📖 Сховати правила";if(!nb.hidden)nb.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"})};
+  $('go').onclick=()=>{const go=()=>startPool(s.questions.map(q=>Object.assign({_w:week.id,_k:k},q)),PER_ROUND,week.id+"/"+k,()=>subjects(week),go);go()};
 }
 function weekNotes(week,k){const N=(DB.notes||{})[k]||{};const tags=[...new Set(week.subjects[k].questions.map(q=>q.tag).filter(Boolean))];return tags.filter(t=>N[t]&&N[t].length).map(t=>[t,N[t]])}
 
