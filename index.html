@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.5";
+const APP_VERSION="1.6";
 const STATS_SHEET="https://docs.google.com/spreadsheets/d/1PMbF4EEBXutPE3ometx1nO-wrO5aezpDyZx55FPPs48/edit";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
@@ -414,7 +414,12 @@ async function refreshRemote(){
 /* ---------- Class leaderboard ---------- */
 function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,cls:p.test?"TEST":normCls(p.cls),world:p.world,face:heroFace(p.world,levelOf(P.xp)),lvl:levelOf(P.xp),xp:P.xp,stars:P.stars,
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
-  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION,bd:p.bd||""}}
+  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION,bd:p.bd||"",bk:backup()}}
+// Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
+const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst"];
+function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
+  BK_KEYS.forEach(k=>o[k]=P[k]);o.misses=(P.misses||[]).slice(0,20);o.days=(P.days||[]).slice(-400);
+  const s=JSON.stringify(o);return s.length<45000?s:""}catch(e){return ""}}
 const pct=l=>l&&l.all?Math.round(l.ok/l.all*100):0;
 let syncing=false;
 async function sync(){
@@ -653,9 +658,42 @@ function setup(step){
       const bd=bdD?String(bdM).padStart(2,"0")+"-"+String(bdD).padStart(2,"0"):"";
       const cap=s=>s.split(/([\- ])/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join("");
       P.profile=Object.assign(P.profile||{id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),world:null,face:"🐱",off:[]},{first:cap(f),last:cap(l),bd,cls:isTest?((P.profile&&P.profile.cls&&!/^(тест|test)$/i.test(P.profile.cls))?P.profile.cls:"2-А"):c,test:isTest});
-      save();P.profile.world?(applyWorld(),sync(),heroScreen()):setup("world")};
+      const fresh=!P.profile.world&&!P.xp&&!isTest;
+      save();
+      if(fresh){$('go').disabled=true;$('go').textContent="Зачекай…";findOld().then(o=>o?restoreOffer(o):setup("world"));return}
+      P.profile.world?(applyWorld(),sync(),heroScreen()):setup("world")};
     return}
   worldPicker(true);
+}
+// Новий пристрій: шукаємо в рейтингу класу дитину з тим самим ім'ям і прізвищем
+async function findOld(){
+  try{const url=P.cfg&&P.cfg.lb;if(!url)return null;const p=P.profile,low=x=>String(x||"").trim().toLowerCase();
+    const d=await getJSON(url+"?cls="+encodeURIComponent(normCls(p.cls)),8000);
+    const m=(d&&d.players||[]).filter(r=>r.id!==p.id&&low(r.first)===low(p.first)&&low(r.last)===low(p.last)&&(+r.xp>0||+r.stars>0));
+    m.sort((a,b)=>(+b.xp)-(+a.xp));return m[0]||null}catch(e){return null}}
+function restoreOffer(o){
+  screen(`<div style="text-align:center;font-size:56px;line-height:1">${esc(o.face||"⭐")}</div>
+    <h1 style="text-align:center">Ми тебе знайшли!</h1>
+    <p class="s" style="text-align:center">У рейтингу класу вже є ${esc(o.first)} ${esc(o.last)}: ★ ${+o.stars||0} зірок, рівень ${+o.lvl||1}.</p>
+    <p class="s" style="text-align:center">Якщо це ти — повернемо твої зірки, наліпки й пройдені тести.</p>
+    <p class="err" id="er"></p>
+    <button class="cta" id="yes" style="margin-top:auto">Так, це я — відновити</button>
+    <button class="cta ghost" id="no">Ні, почати заново</button>`,()=>setup("name"));
+  wireBack(()=>setup("name"));
+  $('no').onclick=()=>setup("world");
+  $('yes').onclick=async()=>{const b=$('yes');b.disabled=true;b.textContent="Відновлюю…";
+    try{const p=P.profile,url=P.cfg.lb;
+      const r=await getJSON(url+"?t=restore&id="+encodeURIComponent(o.id)+"&first="+encodeURIComponent(o.first)+"&last="+encodeURIComponent(o.last),12000);
+      if(!r||!r.ok)throw 0;
+      let bk=null;try{bk=r.bk?JSON.parse(r.bk):null}catch(e){}
+      p.id=o.id;p.first=o.first;p.last=o.last;
+      if(bk){BK_KEYS.forEach(k=>{if(bk[k]!=null)P[k]=bk[k]});p.world=bk.world||o.world||null;p.face=bk.face||p.face;p.off=bk.off||[]}
+      else{P.xp=+o.xp||0;P.stars=+o.stars||0;P.sx={m:{xp:+o.m||0},u:{xp:+o.u||0},s:{xp:+o.s||0}};p.world=o.world||null}
+      if(!p.bd&&o.bd)p.bd=String(o.bd);
+      save();
+      if(!p.world){setup("world");return}
+      applyWorld();sync();heroScreen()}
+    catch(e){b.disabled=false;b.textContent="Так, це я — відновити";$('er').textContent="Не вдалося відновити. Перевір інтернет і спробуй ще раз."}};
 }
 function worldPicker(first){
   let sel=P.profile.world||null;
@@ -929,7 +967,7 @@ function parents(){
   ${Object.keys(names).map(k=>{const p=pct(P.log[k]);return `<div><div style="display:flex;justify-content:space-between"><span class="t">${esc(names[k])}</span><span>${(P.log[k]||{}).all?p+"%":"—"}</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}
   <h3>Останні помилки</h3>
   ${P.misses.length?P.misses.slice(0,12).map(m=>`<div class="miss">${esc(m.q)}<br>Відповідь: <b>${esc(m.a)}</b></div>`).join(''):'<p class="s">Поки що помилок немає.</p>'}
-  <p class="s">Прогрес зберігається на цьому пристрої. В рейтинг класу потрапляють ім'я, прізвище, клас і бали.</p>
+  <p class="s">Прогрес зберігається на цьому пристрої, а його резервна копія — на сервері. На новому телефоні введіть те саме ім'я, прізвище й клас — додаток запропонує відновити прогрес. В рейтинг класу потрапляють ім'я, прізвище, клас і бали.</p>
   ${P.profile.test?`<h3>🧪 Тестовий режим</h3>
   <button class="row" id="sts"><span class="ic">📊</span><span class="grow"><span class="t">Статистика додатку</span><span class="topics">Скільки дітей встановили, як часто й скільки хвилин заходять (Google-таблиця, вкладка «Підсумок»)</span></span><span aria-hidden="true">›</span></button>
   <button class="row" id="prv"><span class="ic">🎄</span><span class="grow"><span class="t">Переглянути свята</span><span class="topics">${PREVIEW?"Зараз показую: "+esc((DB.holidays.find(h=>h.id===PREVIEW)||{}).name||""):"Як виглядатиме додаток у святкові дні"}</span></span><span aria-hidden="true">›</span></button>`:''}
