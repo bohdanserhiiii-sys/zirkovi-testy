@@ -126,6 +126,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.t === 'restore') return out_(restore_(p));
   if (p.t === 'stats') return out_(stats_(p));
+  if (p.t === 'game') return out_(game_(p));
   if (p.t === 'chat' || p.t === 'report') {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -289,4 +290,178 @@ function stats_(p) {
     weekKids: kids.filter(function (x) { return x.last >= S.week; }).length,
     avgN: S.kidDays ? r1(S.totN / S.kidDays) : 0, avgM: S.kidDays ? r1(S.totM / S.kidDays) : 0, totM: S.totM,
     kids: kids, days: days};
+}
+
+// ---------- Ігри з однокласниками: хрестики-нолики (ttt) і морський бій (bs, поле 6×6) ----------
+// Аркуш «Ігри». Кораблі суперника зберігаються лише тут (стовпець secret) і не віддаються клієнту.
+var GAME_COLS = ['gid','type','cls','a','aName','b','bName','status','turn','state','secret','winner','created','updated','react'];
+var GAME_DAILY = 5;          // скільки ігор з однокласниками на день може почати/прийняти одна дитина
+var BS_N = 6, BS_SIZES = [3,2,2,1,1,1];
+function gamesSh_() { return tab_('Ігри', GAME_COLS); }
+function gRows_() {
+  var sh = gamesSh_(), n = sh.getLastRow();
+  var vals = n > 1 ? sh.getRange(2, 1, n - 1, GAME_COLS.length).getValues() : [];
+  return vals.map(function (r, i) {
+    var o = {row: i + 2};
+    GAME_COLS.forEach(function (c, j) { o[c] = r[j]; });
+    ['state','secret','react'].forEach(function (c) { try { o[c] = o[c] ? JSON.parse(o[c]) : {}; } catch (e) { o[c] = {}; } });
+    o.created = o.created instanceof Date ? o.created : new Date(o.created || 0);
+    return o;
+  });
+}
+function gSave_(g) {
+  var row = GAME_COLS.map(function (c) {
+    if (c === 'updated') return new Date();
+    if (c === 'state' || c === 'secret' || c === 'react') return JSON.stringify(g[c] || {});
+    return g[c] == null ? '' : g[c];
+  });
+  var sh = gamesSh_();
+  if (g.row) sh.getRange(g.row, 1, 1, GAME_COLS.length).setValues([row]);
+  else { sh.appendRow(row); g.row = sh.getLastRow(); }
+}
+function gCleanup_() {
+  var sh = gamesSh_(), rows = gRows_(), old = Date.now() - 7 * 864e5;
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var u = rows[i].updated instanceof Date ? rows[i].updated.getTime() : new Date(rows[i].updated || 0).getTime();
+    if (u < old) sh.deleteRow(rows[i].row);
+  }
+}
+function gDailyCount_(rows, id) {
+  var today = kyivDay_();
+  return rows.filter(function (g) {
+    return kyivDay_(g.created) === today && (g.a === id || (g.b === id && g.status !== 'invite' && g.status !== 'declined'));
+  }).length;
+}
+function bsCells_(ships) { var s = {}; ships.forEach(function (sh) { sh.forEach(function (c) { s[c] = 1; }); }); return s; }
+function bsValid_(ships) {
+  if (!Array.isArray(ships) || ships.length !== BS_SIZES.length) return false;
+  var sizes = ships.map(function (s) { return Array.isArray(s) ? s.length : 0; }).sort().reverse().join();
+  if (sizes !== BS_SIZES.slice().sort().reverse().join()) return false;
+  var own = {}, ok = true;
+  ships.forEach(function (s, k) {
+    var rs = s.map(function (c) { return Math.floor(c / BS_N); }), cs = s.map(function (c) { return c % BS_N; });
+    s.forEach(function (c) { if (!(c >= 0 && c < BS_N * BS_N) || c !== Math.floor(c) || own[c] != null) ok = false; own[c] = k; });
+    var srt = s.slice().sort(function (x, y) { return x - y; });
+    var horiz = rs.every(function (r) { return r === rs[0]; }), vert = cs.every(function (c) { return c === cs[0]; });
+    var step = horiz ? 1 : vert ? BS_N : 0;
+    if (!step) ok = false;
+    for (var i = 1; i < srt.length; i++) if (srt[i] - srt[i - 1] !== step) ok = false;
+  });
+  if (!ok) return false;
+  // кораблі не торкаються один одного (навіть кутами)
+  Object.keys(own).forEach(function (c) {
+    c = +c; var r = Math.floor(c / BS_N), q = c % BS_N;
+    for (var dr = -1; dr <= 1; dr++) for (var dq = -1; dq <= 1; dq++) {
+      var rr = r + dr, qq = q + dq; if (rr < 0 || qq < 0 || rr >= BS_N || qq >= BS_N) continue;
+      var o = own[rr * BS_N + qq]; if (o != null && o !== own[c]) ok = false;
+    }
+  });
+  return ok;
+}
+function tttWin_(b) {
+  var L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (var i = 0; i < L.length; i++) { var l = L[i]; if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return b[l[0]]; }
+  return b.every(function (x) { return x; }) ? 'draw' : '';
+}
+// що бачить конкретний гравець
+function gView_(g, id) {
+  var me = g.a === id ? 'a' : 'b', op = me === 'a' ? 'b' : 'a';
+  var v = {gid: g.gid, type: g.type, me: me, a: g.a, aName: g.aName, b: g.b, bName: g.bName, status: g.status,
+    turn: g.turn, winner: g.winner, react: g.react || {}, upd: (g.updated instanceof Date ? g.updated : new Date()).getTime()};
+  if (g.type === 'ttt') v.board = g.state.board || [];
+  else {
+    var sec = g.secret || {}, st = g.state || {};
+    v.myShips = sec[me] || null;
+    v.shots = {me: (st.shots || {})[me] || {}, op: (st.shots || {})[op] || {}};   // {cell: 'h'|'m'|'s'}
+    v.sunkOp = (st.sunk || {})[op] || [];  // кораблі суперника, які я потопив (списки клітинок)
+    if (g.status === 'done') v.opShips = sec[op] || null;   // після гри можна побачити, де були кораблі
+  }
+  return v;
+}
+function game_(p) {
+  var id = txt_(p.id, 64), op = String(p.op || '');
+  if (!id) return {ok:false};
+  if (op === 'list') {
+    var rows = gRows_(), recent = Date.now() - 2 * 864e5;
+    var list = rows.filter(function (g) {
+      if (g.a !== id && g.b !== id) return false;
+      if (g.status === 'declined') return g.a === id && g.updated.getTime() > Date.now() - 3600e3;
+      return g.status !== 'done' || (g.updated instanceof Date && g.updated.getTime() > recent);
+    }).map(function (g) { return gView_(g, id); });
+    return {ok:true, games:list, today: gDailyCount_(rows, id), limit: GAME_DAILY};
+  }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var rows = gRows_(), g;
+    if (op === 'invite') {
+      var to = txt_(p.to, 64), type = p.type === 'bs' ? 'bs' : 'ttt', cls = txt_(p.cls, 10);
+      if (!to || to === id || !cls) return {ok:false, err:'bad'};
+      if (gDailyCount_(rows, id) >= GAME_DAILY) return {ok:false, err:'limit'};
+      var open = rows.filter(function (x) { return (x.status === 'invite' || x.status === 'active') && ((x.a === id && x.b === to) || (x.a === to && x.b === id)) && x.type === type; });
+      if (open.length) return {ok:false, err:'exists', gid: open[0].gid};
+      g = {gid: Utilities.getUuid().slice(0, 8), type: type, cls: cls, a: id, aName: txt_(p.name, 50), b: to, bName: txt_(p.toName, 50),
+        status: 'invite', turn: 'a', state: {}, secret: {}, winner: '', created: new Date(), react: {}};
+      if (type === 'ttt') g.state = {board: ['','','','','','','','','']};
+      else {
+        var ships; try { ships = JSON.parse(p.ships || ''); } catch (e) { ships = null; }
+        if (!bsValid_(ships)) return {ok:false, err:'ships'};
+        g.secret = {a: ships}; g.state = {shots: {a:{}, b:{}}, sunk: {a:[], b:[]}};
+      }
+      gSave_(g); if (Math.random() < 0.1) gCleanup_();
+      return {ok:true, game: gView_(g, id)};
+    }
+    g = rows.filter(function (x) { return x.gid === String(p.gid || ''); })[0];
+    if (!g || (g.a !== id && g.b !== id)) return {ok:false, err:'nogame'};
+    var me = g.a === id ? 'a' : 'b', opp = me === 'a' ? 'b' : 'a';
+    if (op === 'get') return {ok:true, game: gView_(g, id)};
+    if (op === 'answer') {
+      if (me !== 'b' || g.status !== 'invite') return {ok:false, err:'state'};
+      if (p.accept !== '1') { g.status = 'declined'; gSave_(g); return {ok:true, game: gView_(g, id)}; }
+      if (gDailyCount_(rows, id) >= GAME_DAILY) return {ok:false, err:'limit'};
+      if (g.type === 'bs') {
+        var sh2; try { sh2 = JSON.parse(p.ships || ''); } catch (e) { sh2 = null; }
+        if (!bsValid_(sh2)) return {ok:false, err:'ships'};
+        g.secret.b = sh2;
+      }
+      g.status = 'active'; g.turn = Math.random() < 0.5 ? 'a' : 'b'; g.created = new Date();
+      gSave_(g); return {ok:true, game: gView_(g, id)};
+    }
+    if (op === 'react') { var e2 = String(p.e || ''); if (['👍','😮','😄','🤝','🎉','🤔'].indexOf(e2) >= 0) { g.react = g.react || {}; g.react[me] = {e: e2, t: Date.now()}; gSave_(g); } return {ok:true, game: gView_(g, id)}; }
+    if (op === 'resign') {
+      if (g.status === 'invite' && me === 'a') { g.status = 'declined'; gSave_(g); return {ok:true}; }
+      if (g.status !== 'active') return {ok:false, err:'state'};
+      g.status = 'done'; g.winner = opp; gSave_(g); return {ok:true, game: gView_(g, id)};
+    }
+    if (op === 'move') {
+      if (g.status !== 'active' || g.turn !== me) return {ok:false, err:'turn', game: gView_(g, id)};
+      var c = Number(p.cell);
+      if (g.type === 'ttt') {
+        var b = g.state.board; if (!(c >= 0 && c < 9) || b[c]) return {ok:false, err:'cell', game: gView_(g, id)};
+        b[c] = me === 'a' ? 'X' : 'O';
+        var w = tttWin_(b);
+        if (w) { g.status = 'done'; g.winner = w === 'draw' ? 'draw' : me; } else g.turn = opp;
+        gSave_(g); return {ok:true, game: gView_(g, id)};
+      }
+      // морський бій
+      var shots = g.state.shots[me]; if (!(c >= 0 && c < BS_N * BS_N) || shots[c]) return {ok:false, err:'cell', game: gView_(g, id)};
+      var ships3 = g.secret[opp], hitShip = null;
+      ships3.forEach(function (s) { if (s.indexOf(c) >= 0) hitShip = s; });
+      var res = 'm';
+      if (hitShip) {
+        shots[c] = 'h'; res = 'h';
+        if (hitShip.every(function (x) { return shots[x]; })) {
+          hitShip.forEach(function (x) { shots[x] = 's'; });
+          g.state.sunk[opp].push(hitShip); res = 's';
+          // клітинки навколо потопленого корабля — точно порожні
+          hitShip.forEach(function (x) { var r = Math.floor(x / BS_N), q = x % BS_N;
+            for (var dr = -1; dr <= 1; dr++) for (var dq = -1; dq <= 1; dq++) { var rr = r + dr, qq = q + dq, k = rr * BS_N + qq;
+              if (rr >= 0 && qq >= 0 && rr < BS_N && qq < BS_N && !shots[k]) shots[k] = 'x'; } });
+        }
+        if (g.state.sunk[opp].length === ships3.length) { g.status = 'done'; g.winner = me; }
+      } else { shots[c] = 'm'; g.turn = opp; }
+      g.state.last = {by: me, cell: c, res: res};
+      gSave_(g); return {ok:true, res: res, game: gView_(g, id)};
+    }
+    return {ok:false, err:'op'};
+  } finally { lock.releaseLock(); }
 }
