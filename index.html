@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.9";
+const APP_VERSION="1.10";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -407,6 +407,11 @@ function wireBack(fn){const b=$('bk');if(b)b.onclick=fn}
 
 /* ---------- Data ---------- */
 let DB=null;
+// A week opens on its own Monday: w1 = the week of the month's first school day (or w.start "YYYY-MM-DD").
+function wkStart(w){if(w.start)return w.start;const y=+w.id.slice(0,4),m=+w.id.slice(5,7)-1,n=+w.id.split("-w")[1]||1;
+  const d=new Date(y,m,1);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);d.setDate(d.getDate()-(d.getDay()+6)%7+(n-1)*7);return dkey(d)}
+function prep(d){if(!d||!d.weeks)return d;const all=d.all||d.weeks,t=today();
+  return Object.assign({},d,{all,weeks:all.filter(w=>wkStart(w)<=t),future:all.filter(w=>wkStart(w)>t)})}
 function loadData(){
   let best=window.ZT_DATA||null;
   try{const c=JSON.parse(localStorage.getItem("zt-data")||"null");if(c&&(!best||c.updated>best.updated))best=c}catch(e){}
@@ -414,7 +419,7 @@ function loadData(){
 async function refreshRemote(){
   try{const cfg=await getJSON(SITE+"config.json?"+Date.now(),6000);P.cfg=Object.assign({lb:DEFAULT_LB},cfg||{});if(!P.cfg.lb)P.cfg.lb=DEFAULT_LB;save()}catch(e){}
   try{const d=await getJSON(SITE+"data/grade2.json?"+Date.now(),12000);
-    if(d&&d.weeks&&(!DB||d.updated>DB.updated)){try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}DB=d;if(onHome)home()}}catch(e){}
+    if(d&&d.weeks&&(!DB||d.updated>DB.updated)){try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}DB=prep(d);if(onHome)home()}}catch(e){}
   if(onHome)home();
   await sync();
   if(P.profile){try{await fetchBoard();await fetchChat()}catch(e){}if(onHome&&!document.querySelector('.modal,.hsplash'))home()}
@@ -721,7 +726,7 @@ function worldPicker(first){
 
 function home(){
   if(!P.profile||!P.profile.world)return setup();
-  applyWorld();if(!FACT&&!factHidden)FACT=pickFact();
+  applyWorld();if(!FACT&&!factHidden)FACT=pickFact();DB=prep(DB);
   const st=streak();const days=["Пн","Вт","Ср","Чт","Пт","Сб","Нд"];
   const dnow=nowD();const dow=(dnow.getDay()+6)%7;
   const weekDays=days.map((d,i)=>{const x=new Date(dnow);x.setDate(dnow.getDate()-dow+i);return `<span class="${P.days.includes(dkey(x))?'on':''}">${d}</span>`}).join('');
@@ -748,7 +753,7 @@ function home(){
   ${goalHtml()}
   ${warmRow()}
   ${P.mq.length?`<button class="row" id="fix"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🔁</span><span class="grow"><span class="t">Робота над помилками</span><span class="topics">${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")} · відповідай правильно двічі — і питання зникне</span></span><span aria-hidden="true">›</span></button>`:''}
-  <div class="list2">${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
+  <div class="list2">${(DB.future||[]).slice(0,1).map(w=>{const d=wkStart(w);return `<div class="row" style="cursor:default;opacity:.7"><span class="ic">🔒</span><span class="grow"><span class="t">${weekLabel(w)}</span><span class="topics">Відкриється ${d===dkey(new Date(nowD().getTime()+864e5))?"завтра":"в понеділок"}, ${d.slice(8)}.${d.slice(5,7)}</span></span></div>`}).join('')}${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
     return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join('')).join('')}
   <h3>Великі перевірки</h3>
@@ -1139,9 +1144,9 @@ async function codeUpdate(){
 
 /* ---------- Boot ---------- */
 function boot(){
-  load();DB=loadData();
+  load();DB=prep(loadData());
   if(!DB){app.innerHTML=`<h1>Зіркові тести</h1><p>Завантажую питання… Перевір інтернет.</p>`;
-    getJSON(SITE+"data/grade2.json",15000).then(d=>{DB=d;try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}FACT=pickFact();countLaunch();applyWorld();home();refreshRemote()}).catch(()=>{app.innerHTML=`<h1>Зіркові тести</h1><p>Не вдалося завантажити питання. Підключись до інтернету і відкрий ще раз.</p>`});return}
+    getJSON(SITE+"data/grade2.json",15000).then(d=>{DB=prep(d);try{localStorage.setItem("zt-data",JSON.stringify(d))}catch(e){}FACT=pickFact();countLaunch();applyWorld();home();refreshRemote()}).catch(()=>{app.innerHTML=`<h1>Зіркові тести</h1><p>Не вдалося завантажити питання. Підключись до інтернету і відкрий ще раз.</p>`});return}
   FACT=pickFact();countLaunch();applyWorld();home();refreshRemote();setTimeout(()=>sendUse(false),4000);
   try{localStorage.removeItem("zt-try")}catch(e){}setTimeout(codeUpdate,6000);
 }
