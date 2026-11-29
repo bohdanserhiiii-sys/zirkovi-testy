@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.8";
+const APP_VERSION="1.9";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -356,7 +356,11 @@ let P={stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{},profile:n
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)P=Object.assign(P,v)}catch(e){}
   if(!P.xp&&P.stars)P.xp=P.stars*10;
   if(P.profile&&!P.profile.off)P.profile.off=[];
+  if(P.profile&&isTestName(P.profile))P.profile.test=true;
   if(!P.cfg||!P.cfg.lb)P.cfg=Object.assign({},P.cfg,{lb:DEFAULT_LB})}
+// «Тест Тест» і подібні — це перевірки дорослих, а не учні: такі профілі автоматично стають тестовими
+const TEST_NAME=/^\s*(тест|test)\s*$/i;
+const isTestName=r=>!!r&&(TEST_NAME.test(r.first||"")||TEST_NAME.test(r.last||""));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
 const dkey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 // ?date=MM-DD (or YYYY-MM-DD) pretends it is another day — for checking holidays in tests
@@ -433,7 +437,7 @@ async function sync(){
   syncing=false}
 async function fetchBoard(){const url=P.cfg&&P.cfg.lb;if(!url)throw new Error("nolb");
   const d=await getJSON(url+"?cls="+encodeURIComponent(normCls(P.profile.cls))+"&inbox="+encodeURIComponent(P.profile.id),12000);
-  if(!d||!Array.isArray(d.players))throw new Error("bad");P.lb={at:Date.now(),players:d.players};if(Array.isArray(d.msgs))P.inbox=d.msgs.slice(-60);save();return P.lb}
+  if(!d||!Array.isArray(d.players))throw new Error("bad");P.lb={at:Date.now(),players:d.players.filter(r=>r.id===P.profile.id||P.profile.test||!isTestName(r))};if(Array.isArray(d.msgs))P.inbox=d.msgs.slice(-60);save();return P.lb}
 
 /* ---------- Holidays and famous Ukrainians' birthdays ---------- */
 let PREVIEW=null;           // test account can preview any event
@@ -656,7 +660,7 @@ function setup(step){
       const okName=s=>/^[\p{L}'’ʼ\- ]{2,24}$/u.test(s);
       if(!okName(f)){$('er').textContent="Напиши своє ім'я (лише букви)";return}
       if(!okName(l)){$('er').textContent="Напиши своє прізвище (лише букви)";return}
-      const isTest=/^(тест|test)$/i.test(c);
+      const isTest=/^(тест|test)$/i.test(c)||TEST_NAME.test(f)||TEST_NAME.test(l);
       if(!isTest&&!/^\d{1,2}/.test(c)){$('er').textContent="Напиши клас, наприклад 2-А";return}
       const bdD=+$('bdd').value,bdM=+$('bdm').value;
       if((bdD||bdM)&&(!bdD||!bdM||bdD>[31,29,31,30,31,30,31,31,30,31,30,31][bdM-1])){$('er').textContent="Обери і день, і місяць народження (або залиш обидва порожніми)";return}
@@ -1090,6 +1094,11 @@ async function statsScreen(){
   if(backFn!==parents)return;
   if(!d){screen(`${topBar('')}<h1>📊 Статистика</h1><p class="s">Немає зв'язку із сервером. Спробуйте пізніше.</p>`,parents);wireBack(parents);return}
   if(!d.ok){delete P.statsKey;save();ask("Код неправильний");return}
+  if(d.kids.some(k=>TEST_NAME.test(String(k.name).split(" ")[0])||TEST_NAME.test(String(k.name).split(" ").slice(-1)[0]))){
+    d.kids=d.kids.filter(k=>{const w=String(k.name).split(" ");return !TEST_NAME.test(w[0])&&!TEST_NAME.test(w[w.length-1])});
+    const sd=d.kids.reduce((a,k)=>a+(+k.days||0),0),wk=(()=>{const x=new Date(d.today);x.setDate(x.getDate()-6);return dkey(x)})();
+    d.total=d.kids.length;d.todayKids=d.kids.filter(k=>k.last===d.today).length;d.weekKids=d.kids.filter(k=>k.last>=wk).length;
+    d.totM=d.kids.reduce((a,k)=>a+(+k.m||0),0);d.avgN=sd?Math.round(d.kids.reduce((a,k)=>a+(+k.n||0),0)/sd*10)/10:0;d.avgM=sd?Math.round(d.totM/sd*10)/10:0}
   const fd=x=>x?String(x).slice(8,10)+"."+String(x).slice(5,7):"—";
   const mx=Math.max(1,...d.days.slice(0,14).map(x=>x.m));
   screen(`${topBar('')}<div><h1>📊 Статистика</h1><p class="s">Оновлено ${esc(new Date(d.at).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))} · тестовий акаунт не враховується</p></div>
