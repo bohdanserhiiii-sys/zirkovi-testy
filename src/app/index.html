@@ -167,11 +167,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .tabs button{flex-shrink:0;border:2px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-weight:800;font-size:14px}
 .tabs button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 .lb{display:grid;gap:8px}
-.lbr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--rs);border:2px solid var(--line);background:var(--card)}
+.lbr{display:flex;align-items:center;gap:8px;padding:8px 10px;min-width:0;border-radius:var(--rs);border:2px solid var(--line);background:var(--card)}
+.lbr .t{overflow-wrap:break-word}
+.lbr .s{display:block}
+.lbr .s .pts{color:var(--ink,inherit);font-size:1.15em}
+.lbr .mini{flex:none}
 .lbr.me{border-color:var(--acc);background:var(--acc-soft)}
-.lbr .n{width:30px;text-align:center;font-weight:800;font-family:var(--display);font-size:18px;color:var(--muted)}
-.lbr .f{font-size:28px;width:36px;text-align:center}
-.lbr .pts{font-weight:800;font-family:var(--display);white-space:nowrap;text-align:right}
+.lbr .n{flex:none;width:26px;text-align:center;font-weight:800;font-family:var(--display);font-size:18px;color:var(--muted)}
+.lbr .f{flex:none;font-size:28px;width:34px;text-align:center}
+.lbr .pts{flex:none;font-weight:800;font-family:var(--display);white-space:nowrap;text-align:right}
 .banner{background:var(--sun);color:var(--sun-ink);border-radius:var(--rs);padding:10px 12px;font-weight:800;display:flex;gap:10px;align-items:center}
 .banner button{margin-left:auto;border:none;background:var(--card);color:var(--ink);border-radius:var(--rs);padding:6px 10px;font-weight:800}
 .modal{position:fixed;inset:0;background:rgba(10,15,40,.55);display:grid;place-items:center;z-index:6;padding:16px}
@@ -226,7 +230,8 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
-.list2{display:grid;gap:14px}
+.list2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.list2>*{min-width:0}
 @media (min-width:700px){
   body{font-size:19px;padding:24px}
   .wrap{max-width:860px}
@@ -267,7 +272,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.13";
+const APP_VERSION="1.14";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -1035,7 +1040,7 @@ function board(tab){
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="${k===tab?'on':''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>
     ${note?`<p class="s">${note}</p>`:''}
     <div class="lb list2">${rows.length?(()=>{let rk=0;return rows.map((r)=>{const me=r.id===P.profile.id;const isT=me&&P.profile.test;const i=rk;if(!isT)rk++;const medal=isT?"🧪":["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
-      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?(P.profile.test?" (тест, не в рейтингу)":" (це ти)"):""}</span><span class="s">Рівень ${+r.lvl||1}${acc}</span></span><span class="pts">${r._v} ✨</span>${me?'':`<button class="mini" data-to="${esc(r.id)}" aria-label="Привітати">💌</button>`}</div>`}).join('')})():'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
+      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?(P.profile.test?" (тест, не в рейтингу)":" (це ти)"):""}</span><span class="s"><span class="pts" style="display:block;text-align:left">${r._v} ✨</span>Рівень ${+r.lvl||1}${acc}</span></span>${me?'':`<button class="mini" data-to="${esc(r.id)}" aria-label="Привітати">💌</button>`}</div>`}).join('')})():'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
     <div class="foot"><button class="link" id="rf">Оновити</button></div>`,home);
     wireBack(home);
     app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render(data,note)});
