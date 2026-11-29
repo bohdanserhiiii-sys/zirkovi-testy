@@ -297,6 +297,9 @@ function stats_(p) {
 // Аркуш «Ігри». Кораблі суперника зберігаються лише тут (стовпець secret) і не віддаються клієнту.
 var GAME_COLS = ['gid','type','cls','a','aName','b','bName','status','turn','state','secret','winner','created','updated','react'];
 var GAME_DAILY = 5;          // скільки ігор з однокласниками на день може почати/прийняти одна дитина
+// Разовий дозвіл грати без ліміту: id дитини -> день (yyyy-MM-dd, час Києва)
+var GAME_NOLIMIT = {'6301a1de-4657-47cb-a98e-0a2a519d6dc5': '2026-11-29'};   // Нікіта Богдан
+function gLimit_(id) { return GAME_NOLIMIT[id] === kyivDay_() ? 999 : GAME_DAILY; }
 var BS_N = 6, BS_SIZES = [3,2,2,1,1,1];
 function gamesSh_() { return tab_('Ігри', GAME_COLS); }
 function gRows_() {
@@ -389,7 +392,7 @@ function game_(p) {
       if (g.status === 'declined') return g.a === id && g.updated.getTime() > Date.now() - 3600e3;
       return g.status !== 'done' || (g.updated instanceof Date && g.updated.getTime() > recent);
     }).map(function (g) { return gView_(g, id); });
-    return {ok:true, games:list, today: gDailyCount_(rows, id), limit: GAME_DAILY};
+    return {ok:true, games:list, today: gDailyCount_(rows, id), limit: gLimit_(id)};
   }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -397,7 +400,7 @@ function game_(p) {
     if (op === 'invite') {
       var to = txt_(p.to, 64), type = p.type === 'bs' ? 'bs' : 'ttt', cls = txt_(p.cls, 10);
       if (!to || to === id || !cls) return {ok:false, err:'bad'};
-      if (gDailyCount_(rows, id) >= GAME_DAILY) return {ok:false, err:'limit'};
+      if (gDailyCount_(rows, id) >= gLimit_(id)) return {ok:false, err:'limit'};
       var open = rows.filter(function (x) { return (x.status === 'invite' || x.status === 'active') && ((x.a === id && x.b === to) || (x.a === to && x.b === id)) && x.type === type; });
       if (open.length) return {ok:false, err:'exists', gid: open[0].gid};
       g = {gid: Utilities.getUuid().slice(0, 8), type: type, cls: cls, a: id, aName: txt_(p.name, 50), b: to, bName: txt_(p.toName, 50),
@@ -418,7 +421,7 @@ function game_(p) {
     if (op === 'answer') {
       if (me !== 'b' || g.status !== 'invite') return {ok:false, err:'state'};
       if (p.accept !== '1') { g.status = 'declined'; gSave_(g); return {ok:true, game: gView_(g, id)}; }
-      if (gDailyCount_(rows, id) >= GAME_DAILY) return {ok:false, err:'limit'};
+      if (gDailyCount_(rows, id) >= gLimit_(id)) return {ok:false, err:'limit'};
       if (g.type === 'bs') {
         var sh2; try { sh2 = JSON.parse(p.ships || ''); } catch (e) { sh2 = null; }
         if (!bsValid_(sh2)) return {ok:false, err:'ships'};
