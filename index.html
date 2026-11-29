@@ -230,6 +230,9 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
+.ondot{position:absolute;right:-2px;bottom:0;width:11px;height:11px;border-radius:50%;background:#2DBE60;border:2px solid var(--card);box-shadow:0 0 0 0 rgba(45,190,96,.5);animation:onp 2s infinite}
+.lbr .f{position:relative}.onl .ondot{position:static;display:inline-block;vertical-align:middle}
+@keyframes onp{0%{box-shadow:0 0 0 0 rgba(45,190,96,.5)}70%{box-shadow:0 0 0 6px rgba(45,190,96,0)}100%{box-shadow:0 0 0 0 rgba(45,190,96,0)}}
 .ctoast{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;width:min(92vw,440px);padding:10px 14px;border:2px solid var(--acc);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:left;font:inherit;animation:ctin .35s ease}
 .ctoast .cf{font-size:28px}.ctoast .cb{display:grid;min-width:0;flex:1}.ctoast .cb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctoast .cmore{background:var(--acc);color:#fff;border-radius:10px;padding:2px 8px;font-weight:800}
 .ctoast.out{opacity:0;transform:translate(-50%,-20px);transition:.35s}@keyframes ctin{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -292,7 +295,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.20";
+const APP_VERSION="1.21";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -469,14 +472,16 @@ function chatToast(list){
   setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),400)},6000)}
 async function chatWatch(){
   if(!P.profile||!P.profile.world||document.visibilityState!=="visible"||$('chatlog'))return;
+  const onBefore=onlineNames().join();
   try{await fetchChat()}catch(e){return}
+  if(onlineNames().join()!==onBefore&&onHome&&!document.querySelector('.modal,.hsplash,.ctoast'))home();
   const me=P.profile.id,since=P.chatNoti||P.chatSeen||"";
   const fresh=(P.chat||[]).filter(x=>x.id!==me&&x.t>since);
   const last=(P.chat||[]).reduce((a,x)=>x.t>a?x.t:a,since);
   if(!P.chatNoti){P.chatNoti=last;save();return}   // перший запуск — без сповіщень про старі повідомлення
   P.chatNoti=last;save();
   if(fresh.length&&!$('chatlog')){chatToast(fresh);if(onHome&&!document.querySelector('.modal,.hsplash'))home()}}
-setInterval(chatWatch,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(chatWatch,1500)});
+setInterval(chatWatch,15000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(chatWatch,1500)});
 async function refreshRemote(){
   try{const cfg=await getJSON(SITE+"config.json?"+Date.now(),6000);P.cfg=Object.assign({lb:DEFAULT_LB},cfg||{});if(!P.cfg.lb)P.cfg.lb=DEFAULT_LB;save()}catch(e){}
   try{const d=await getJSON(SITE+"data/grade2.json?"+Date.now(),12000);
@@ -634,7 +639,7 @@ function birthdays(){
     screen(`${topBar('')}<div><h1>🎂 Дні народження</h1><p class="s">Календар класу ${esc(normCls(P.profile.cls))}</p></div>
     <button class="row" id="mybd"><span class="ic">🎂</span><span class="grow"><span class="t">${P.profile.bd?"Мій день народження: "+bdText(P.profile.bd):"Додай свій день народження"}</span><span class="topics">${P.profile.bd?"Натисни, щоб змінити":"Однокласники зможуть тебе привітати"}</span></span><span aria-hidden="true">›</span></button>
     ${note?`<p class="s">${note}</p>`:''}
-    ${groups.length?groups.map(g=>`<h3>${g.n}</h3><div class="lb">`+g.l.map(r=>`<div class="lbr${r.me?' me':''}"><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc(r.first+" "+(r.last||""))}${r.me?" (це ти)":""}</span><span class="s">${bdText(r.bd)}${r._d===0?" · сьогодні! 🎉":r._d===1?" · завтра":` · через ${r._d} дн.`}</span></span>${r.me?'':`<button class="mini" data-to="${esc(r.id)}">💌</button>`}</div>`).join('')+`</div>`).join(''):'<p class="s">Поки ніхто з класу не додав свій день народження. Будь першим!</p>'}`,home);
+    ${groups.length?groups.map(g=>`<h3>${g.n}</h3><div class="lb">`+g.l.map(r=>`<div class="lbr${r.me?' me':''}"><span class="f">${esc(r.face||"⭐")}${onDot(r.id)}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc(r.first+" "+(r.last||""))}${r.me?" (це ти)":""}</span><span class="s">${bdText(r.bd)}${r._d===0?" · сьогодні! 🎉":r._d===1?" · завтра":` · через ${r._d} дн.`}</span></span>${r.me?'':`<button class="mini" data-to="${esc(r.id)}">💌</button>`}</div>`).join('')+`</div>`).join(''):'<p class="s">Поки ніхто з класу не додав свій день народження. Будь першим!</p>'}`,home);
     wireBack(home);
     $('mybd').onclick=()=>bdPicker(()=>render(""));
     app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>greetModal(classmates().find(r=>r.id===b.dataset.to)));
@@ -658,19 +663,24 @@ const CHAT_CONTACT=/(\d[\d\s\-().]{6,}\d|https?:|www\.|\.(com|ua|ru|net|org|me)\
 const CHAT_WHY={bad:"Так писати не можна 🙅 Спробуй іншими словами.",contact:"Номери телефонів, посилання й соцмережі в чаті не можна — це для твоєї безпеки 🔒",fast:"Не так швидко 🙂 Зачекай кілька секунд.",limit:"На сьогодні досить повідомлень. Побачимось завтра! 👋",night:"Чат працює з 7:00 до 21:00. Час відпочивати 🌙",off:"Чат зараз вимкнено.",net:"Немає інтернету — повідомлення не надіслано."};
 const CHAT_EMO=["👍","😂","🔥","⭐","🎉","❤️","😮","🏆"];
 const chatRoom=()=>normCls(P.profile.cls);
+let ONLINE=[],ONLINE_AT=0;
+const isOn=id=>Date.now()-ONLINE_AT<90000&&ONLINE.includes(id);
+const onDot=id=>isOn(id)?`<i class="ondot" title="зараз у додатку"></i>`:"";
+function onlineNames(){const L=(P.lb&&P.lb.players)||[];return ONLINE.filter(isOn).map(id=>L.find(r=>r.id===id)).filter(r=>r&&!isTestName(r)).map(r=>r.first)}
 const newChat=()=>(P.chat||[]).filter(x=>x.t>(P.chatSeen||"")&&x.id!==P.profile.id).length;
 async function fetchChat(){const url=P.cfg&&P.cfg.lb;if(!url)throw new Error("nolb");
-  const d=await getJSON(url+"?cls=__none__&chat="+encodeURIComponent(chatRoom())+(P.profile.test?"&test=1":""),12000);
+  const d=await getJSON(url+"?cls=__none__&chat="+encodeURIComponent(chatRoom())+"&me="+encodeURIComponent(P.profile.id)+(P.profile.test?"&test=1":""),12000);
+  if(Array.isArray(d&&d.online)){ONLINE=d.online;ONLINE_AT=Date.now()}
   if(!d||!Array.isArray(d.chat))throw new Error("bad");P.chat=d.chat;P.chatOn=d.chatOn!==false;P.chatHour=d.chatHour!==false;save();return d}
 function chat(){
   let timer=null,lastDraw="";
   const alive=()=>backFn===home&&$('chatlog');
   const draw=(note)=>{
-    const msgs=P.chat||[];const sig=JSON.stringify(msgs.map(m=>m.mid))+note+P.chatOn+P.chatHour;
+    const msgs=P.chat||[];const sig=JSON.stringify(msgs.map(m=>m.mid))+note+P.chatOn+P.chatHour+onlineNames().join();
     if(alive()&&sig===lastDraw)return;lastDraw=sig;
     const keep=alive()?$('ct').value:"";
     let prevDay="";
-    screen(`${topBar('')}<div><h1>💬 Чат класу ${esc(chatRoom())}</h1><p class="s">Пиши ввічливо. Чат працює з 7:00 до 21:00.${P.profile.test?" 🧪 Твої повідомлення бачиш лише ти.":""}</p></div>
+    screen(`${topBar('')}<div><h1>💬 Чат класу ${esc(chatRoom())}</h1>${onlineNames().length?`<p class="s onl"><i class="ondot"></i> Зараз у додатку: ${esc(onlineNames().join(", "))}</p>`:""}<p class="s">Пиши ввічливо. Чат працює з 7:00 до 21:00.${P.profile.test?" 🧪 Твої повідомлення бачиш лише ти.":""}</p></div>
     <div class="chatlog" id="chatlog">${msgs.length?msgs.map(m=>{const d=new Date(m.t),day=d.getDate()+" "+MONTHS[d.getMonth()];const me=m.id===P.profile.id;
       const sep=day!==prevDay?`<div class="cday">${day}</div>`:"";prevDay=day;
       return sep+`<div class="msg${me?' me':''}${m.cls==="TEST"?' tst':''}">${me?'':`<span class="mf">${esc(m.face||"🙂")}</span>`}<div class="mb">${me?'':`<span class="mn">${esc(m.name)}</span>`}<span class="mt">${esc(m.text)}</span><span class="mm">${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}${me||m.cls==="TEST"?'':` · <button class="rep" data-rep="${esc(m.mid)}">⚠️ Поскаржитись</button>`}</span></div></div>`}).join(''):'<p class="s" style="text-align:center;padding:20px 0">Тут поки тихо. Привітайся з класом! 👋</p>'}</div>
@@ -813,7 +823,7 @@ function home(){
   <div class="streak" aria-label="Дні занять цього тижня">${weekDays}</div>
   <button class="row" id="lbd"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🏆</span><span class="grow"><span class="t">Рейтинг класу ${esc(normCls(P.profile.cls))}${P.profile.test?' · 🧪 тест':''}</span><span class="topics">Хто найкращий у класі і в кожному предметі</span></span><span aria-hidden="true">›</span></button>
   <div class="grid3">
-    <button class="row" id="cht" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">💬</span><span class="t" style="font-size:14px">Чат${newChat()?` <span class="lvl">${newChat()}</span>`:''}</span></button>
+    <button class="row" id="cht" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">💬</span><span class="t" style="font-size:14px">Чат${newChat()?` <span class="lvl">${newChat()}</span>`:''}</span>${onlineNames().length?`<span class="s" style="font-size:12px"><i class="ondot" style="position:static;display:inline-block"></i> ${onlineNames().length} в додатку</span>`:""}</button>
     <button class="row" id="inb" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">💌</span><span class="t" style="font-size:14px">Привітання${newMsgs().length?` <span class="lvl">${newMsgs().length}</span>`:''}</span></button>
     <button class="row" id="bdy" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">🎂</span><span class="t" style="font-size:14px">Дні народж.</span></button>
   </div>
@@ -1109,9 +1119,9 @@ function alertBox(t){const m=document.createElement('div');m.className='modal';m
 async function pickOpponent(type){
   screen(`${topBar()}<h1>${GT[type].e} З ким граємо?</h1><p class="s">Обери однокласника — йому прийде запрошення.</p><div class="list2" id="opl"><p class="s">Завантаження…</p></div>`,gamesMenu);wireBack(gamesMenu);
   try{const lb=await fetchBoard();P.lb=lb}catch(e){}
-  const list=((P.lb&&P.lb.players)||[]).filter(r=>r.id!==P.profile.id&&!isTestName(r)&&String(r.cls)===normCls(P.profile.cls)).sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last,"uk"));
+  const list=((P.lb&&P.lb.players)||[]).filter(r=>r.id!==P.profile.id&&!isTestName(r)&&String(r.cls)===normCls(P.profile.cls)).sort((a,b)=>(isOn(b.id)-isOn(a.id))||(a.first+a.last).localeCompare(b.first+b.last,"uk"));
   if(!$('opl'))return;
-  $('opl').innerHTML=list.length?list.map(r=>`<button class="row" data-op="${esc(r.id)}"><span class="ic">${esc(r.face||"⭐")}</span><span class="grow"><span class="t">${esc(r.first+" "+r.last)}</span></span><span aria-hidden="true">›</span></button>`).join(''):`<p class="s">Поки що в класі нікого немає. Пограй з комп'ютером!</p>`;
+  $('opl').innerHTML=list.length?list.map(r=>`<button class="row" data-op="${esc(r.id)}"><span class="ic" style="position:relative">${esc(r.face||"⭐")}${onDot(r.id)}</span><span class="grow"><span class="t">${esc(r.first+" "+r.last)}</span>${isOn(r.id)?`<span class="topics">🟢 зараз у додатку — може відповісти одразу</span>`:""}</span><span aria-hidden="true">›</span></button>`).join(''):`<p class="s">Поки що в класі нікого немає. Пограй з комп'ютером!</p>`;
   app.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{const r=list.find(x=>x.id===b.dataset.op);
     const send=async ships=>{try{const d=await gApi({op:"invite",type,to:r.id,toName:r.first+" "+r.last,name:fullName(P.profile),cls:normCls(P.profile.cls),ships:ships?JSON.stringify(ships):""});
       if(d&&d.ok){await gRefresh();alertBox(`Запрошення надіслано! Коли ${r.first} прийме його, гра з'явиться в «Ігри зараз».`);return gamesMenu()}
@@ -1411,7 +1421,7 @@ function board(tab){
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="${k===tab?'on':''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>
     ${note?`<p class="s">${note}</p>`:''}
     <div class="lb list2">${rows.length?(()=>{let rk=0;return rows.map((r)=>{const me=r.id===P.profile.id;const isT=me&&P.profile.test;const i=rk;if(!isT)rk++;const medal=isT?"🧪":["🥇","🥈","🥉"][i];const acc=tab==="all"?"":` · ${+r[tab+"p"]||0}% з 1-ї спроби`;
-      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?(P.profile.test?" (тест, не в рейтингу)":" (це ти)"):""}</span><span class="s"><span class="pts" style="display:block;text-align:left">${r._v} ✨</span>Рівень ${+r.lvl||1}${acc}</span></span>${me?'':`<button class="mini" data-to="${esc(r.id)}" aria-label="Привітати">💌</button>`}</div>`}).join('')})():'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
+      return `<div class="lbr${me?' me':''}"><span class="n">${medal||i+1}</span><span class="f">${esc(r.face||"⭐")}${onDot(r.id)}</span><span class="grow"><span class="t" style="display:block;line-height:1.25">${esc((r.first||"")+" "+(r.last||""))}${me?(P.profile.test?" (тест, не в рейтингу)":" (це ти)"):""}</span><span class="s"><span class="pts" style="display:block;text-align:left">${r._v} ✨</span>Рівень ${+r.lvl||1}${acc}</span></span>${me?'':`<button class="mini" data-to="${esc(r.id)}" aria-label="Привітати">💌</button>`}</div>`}).join('')})():'<p class="s">Поки що нікого немає. Пройди тест першим!</p>'}</div>
     <div class="foot"><button class="link" id="rf">Оновити</button></div>`,home);
     wireBack(home);
     app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render(data,note)});
