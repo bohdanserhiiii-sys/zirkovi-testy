@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.11";
+const APP_VERSION="1.12";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -385,6 +385,10 @@ const CLASS_ST=["🤝","🎡","🛸","🐉","🌻","⛵","🎠","🏔️","🦩"
 const classSticker=wk=>CLASS_ST[Math.round(new Date(wk).getTime()/6048e5)%CLASS_ST.length];
 const $=id=>document.getElementById(id);
 const AB=window.AndroidBridge||null;
+const PLATFORM=AB?"":(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))?"iOS":"веб";
+const VSEND=APP_VERSION+(PLATFORM?" "+PLATFORM:"");
+function platLabel(v){v=String(v||"?");const m=v.match(/^([\d.]+)\s*(.*)$/);if(!m)return "v"+v;
+  return "v"+m[1]+(m[2]?" · "+(m[2]==="веб"?"🌐 веб":"🍏 iPhone/iPad"):vGt(m[1],"1.11")?" · 🤖 Android":"")}
 function say(text){text=String(text).replace(/[«»]/g,"");
   try{if(AB&&AB.speak){AB.speak(text);return}}catch(e){}
   try{const u=new SpeechSynthesisUtterance(text);u.lang="uk-UA";u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
@@ -428,7 +432,7 @@ async function refreshRemote(){
 /* ---------- Class leaderboard ---------- */
 function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,cls:p.test?"TEST":normCls(p.cls),world:p.world,face:heroFace(p.world,levelOf(P.xp)),lvl:levelOf(P.xp),xp:P.xp,stars:P.stars,
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
-  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
+  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:VSEND,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
 // Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
 const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl"];
 function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
@@ -523,7 +527,7 @@ setInterval(()=>{const now=Date.now(),dt=now-lastTick;lastTick=now;
   if(document.visibilityState!=="visible"||dt>40000||now-lastAct>180000)return;useDay().s+=Math.round(dt/1000);save()},15000);
 function sendUse(keep){const url=P.cfg&&P.cfg.lb;if(!url||!P.profile)return;
   const ks=Object.keys(P.use).sort().slice(-3);if(!ks.length)return;
-  const body=JSON.stringify({t:"use",id:P.profile.id,first:P.profile.first,last:P.profile.last,cls:P.profile.test?"TEST":normCls(P.profile.cls),v:APP_VERSION,days:ks.map(k=>({d:k,n:P.use[k].n,m:Math.round(P.use[k].s/60)}))});
+  const body=JSON.stringify({t:"use",id:P.profile.id,first:P.profile.first,last:P.profile.last,cls:P.profile.test?"TEST":normCls(P.profile.cls),v:VSEND,days:ks.map(k=>({d:k,n:P.use[k].n,m:Math.round(P.use[k].s/60)}))});
   try{fetch(url,{method:"POST",mode:"no-cors",keepalive:!!keep,headers:{"Content-Type":"text/plain;charset=utf-8"},body}).catch(()=>{})}catch(e){}}
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){hiddenAt=Date.now();sendUse(true)}
@@ -1114,7 +1118,7 @@ async function statsScreen(){
   screen(`${topBar('')}<div><h1>📊 Статистика</h1><p class="s">Оновлено ${esc(new Date(d.at).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))} · тестовий акаунт не враховується</p></div>
   <div>${[["Учнів користуються",d.total],["Заходили сьогодні",d.todayKids],["Заходили за 7 днів",d.weekKids],["Запусків на день (на учня)",d.avgN],["Хвилин на день (на учня)",d.avgM],["Хвилин усього",d.totM]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
   <h3>Учні</h3>
-  ${d.kids.length?d.kids.map(k=>`<div class="miss" style="background:transparent;border:1px solid var(--line);color:inherit"><b>${esc(k.name)}</b> · ${esc(k.cls)} · v${esc(k.v||"?")}<br>
+  ${d.kids.length?d.kids.map(k=>`<div class="miss" style="background:transparent;border:1px solid var(--line);color:inherit"><b>${esc(k.name)}</b> · ${esc(k.cls)} · ${esc(platLabel(k.v))}<br>
     Днів: ${+k.days} · хв на день: ${k.days?Math.round(k.m/k.days):0} · запусків на день: ${k.days?Math.round(k.n/k.days*10)/10:0}<br>
     Сьогодні: ${+k.tn} запусків, ${+k.tm} хв · останній раз: ${fd(k.last)}${k.lvl!==""?" · рівень "+esc(k.lvl):""}</div>`).join(''):'<p class="s">Поки що ніхто не заходив.</p>'}
   <h3>По днях (хвилин усього)</h3>
