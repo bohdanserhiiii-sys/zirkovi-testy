@@ -156,6 +156,7 @@ function doGet(e) {
       .map(function (r) { return {t:new Date(r[0]).toISOString(), from:String(r[3]), name:String(r[4]), k:Number(r[6])}; }) : [];
   }
   if (p.chat) {
+    res.online = presence_(txt_(p.chat, 10), txt_(p.me || '', 64), p.test === '1');
     var rooms = [txt_(p.chat, 10)];
     if (p.test === '1') rooms.push('TEST');
     res.chat = chatFor_(rooms);
@@ -464,4 +465,17 @@ function game_(p) {
     }
     return {ok:false, err:'op'};
   } finally { lock.releaseLock(); }
+}
+
+// Хто зараз у додатку: відмітки в кеші (без запису в таблицю), живуть кілька хвилин
+function presence_(room, me, test) {
+  if (!room) return [];
+  var cache = CacheService.getScriptCache(), key = 'on:' + room, now = Date.now(), map = {};
+  try { map = JSON.parse(cache.get(key) || '{}') || {}; } catch (e) { map = {}; }
+  if (me && !test) {
+    map[me] = now;
+    Object.keys(map).forEach(function (k) { if (now - map[k] > 5 * 60000) delete map[k]; });
+    cache.put(key, JSON.stringify(map), 600);
+  }
+  return Object.keys(map).filter(function (k) { return k !== me && now - map[k] < 100000; });
 }
