@@ -295,7 +295,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.23";
+const APP_VERSION="1.24";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -306,6 +306,13 @@ const DEFAULT_LB="https://script.google.com/macros/s/AKfycbyDnbqWDZQ2NJmxjb-tmmd
 const SUBJ_STYLE={m:{ic:"7+"},u:{ic:"Аа"},s:{ic:"🌍"}};
 const SUBJ_SHORT={m:"Математика",u:"Укр. мова",s:"Я пізнаю світ"};
 const STICKERS=["🚀","🦖","🪐","👑","⚽","🦋","🐬","🏆","🌈","🦄","🐙","🎸","🦁","🍀","🐝","🎨","🚂","🦉","🌵","🐳","🏰","🦜","🍉","⭐"];
+// Альбоми наліпок: наступний відкривається, коли зібрано попередній
+const ALBUMS=[{e:"🎁",n:"Пригоди",l:STICKERS},
+  {e:"🐾",n:"Тварини світу",l:["🐘","🦒","🦓","🐼","🐨","🦘","🦙","🐧","🦔","🐢","🦊","🐺","🦌","🐿️","🦦","🦥","🐆","🦈","🦭","🐊","🦚","🐸","🦫","🐞"]},
+  {e:"🌌",n:"Космос і техніка",l:["🛩️","🛰️","🌙","☄️","🌍","🔭","🤖","🚁","✈️","🚜","🏎️","🚢","🚤","🚲","🛴","🧲","💡","🔬","⚙️","🧪","🎮","📡","🌋","🗿"]}];
+const GOLD=["🥇","💎","🏅","🏺","🔮","🪙","🎖️","🏵️","💫","🔱","⚜️","🪩"];
+function albumNow(){return ALBUMS.find(a=>a.l.some(x=>!P.stickers.includes(x)))||null}
+function albumIdx(){const a=albumNow();return a?ALBUMS.indexOf(a):ALBUMS.length}
 const PRAISE=["Молодець!","Супер!","Чудово!","Так тримати!","Блискуче!","Розумниця!"];
 
 /* ---------- Worlds & heroes (original characters) ---------- */
@@ -499,7 +506,7 @@ function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,c
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
   mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:VSEND,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
 // Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
-const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl","att","gw","learnDay"];
+const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl","att","gw","gold","learnDay"];
 function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
   BK_KEYS.forEach(k=>o[k]=P[k]);o.misses=(P.misses||[]).slice(0,20);o.days=(P.days||[]).slice(-400);
   const s=JSON.stringify(o);return s.length<45000?s:""}catch(e){return ""}}
@@ -841,7 +848,7 @@ function home(){
   <h3>Великі перевірки</h3>
   ${(DB.terms||[]).map(t=>`<button class="row" data-term="${t.id}"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🎯</span><span class="grow"><span class="t">Контрольна: ${esc(t.name)}</span><span class="topics">Питання з усіх тижнів чверті</span></span><span aria-hidden="true">›</span></button>`).join('')}
   <button class="row" id="tps"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🧩</span><span class="grow"><span class="t">Теми: повторити й перевірити</span><span class="topics">Коротке правило + тест на одну тему</span></span><span aria-hidden="true">›</span></button>
-  <button class="row" id="col"><span class="ic">🎁</span><span class="grow"><span class="t">Моя колекція наліпок</span><span class="topics">${P.stickers.length} з ${STICKERS.length}</span></span><span aria-hidden="true">›</span></button></div>
+  <button class="row" id="col"><span class="ic">🎁</span><span class="grow"><span class="t">Моя колекція наліпок</span><span class="topics">${albumNow()?`${albumNow().e} ${esc(albumNow().n)}: ${albumNow().l.filter(x=>P.stickers.includes(x)).length} з ${albumNow().l.length}`:"Усі альбоми зібрано! 🏆"}${(P.gold||[]).length?` · золотих ${P.gold.length}`:""}</span></span><span aria-hidden="true">›</span></button></div>
   <div class="foot"><button class="link" id="par">Для батьків</button><span class="s" style="font-size:12px;align-self:center;opacity:.7">автор: BSA</span></div>`,null);
   onHome=true;homeFx(true);
   if(upd)$('upd').onclick=()=>openExternal(P.cfg.apk.url);
@@ -1386,9 +1393,11 @@ function result(){
   Object.keys(P.wl).sort().slice(0,-6).forEach(k=>delete P.wl[k]);
   if(ctx.warm)P.warm[today()]=Math.max(P.warm[today()]||0,st);
   Object.keys(P.warm).sort().slice(0,-30).forEach(k=>delete P.warm[k]);
-  let newS=null,special=false;
+  let newS=null,special=false,albDone=null,goldS=null;
   if(ctx.ev){if(st>=2&&!P.hst[ctx.ev.id]){P.hst[ctx.ev.id]=today();newS=ctx.ev.sticker;special=true}}
-  else if(st>=2&&P.stickers.length<STICKERS.length){const free=STICKERS.filter(s=>!P.stickers.includes(s));newS=free[Math.floor(Math.random()*free.length)];P.stickers.push(newS)}
+  else if(st>=2&&albumNow()){const A=albumNow(),i0=albumIdx(),free=A.l.filter(s=>!P.stickers.includes(s));newS=free[Math.floor(Math.random()*free.length)];P.stickers.push(newS);
+    if(!albumNow()||albumIdx()!==i0)albDone=A}
+  if(!ctx.ev&&score===n&&n>=5&&Math.random()<.3){if(!Array.isArray(P.gold))P.gold=[];const gf=GOLD.filter(g=>!P.gold.includes(g));if(gf.length){goldS=gf[Math.floor(Math.random()*gf.length)];P.gold.push(goldS)}}
   save();sync();if(st>=2)confetti();
   const lvlAfter=levelOf(P.xp);
   say(st===3?"Неймовірно!":st===2?"Гарна робота!":"Спробуй ще раз, у тебе вийде!");
@@ -1398,7 +1407,7 @@ function result(){
     <p class="s">З першої спроби: ${score} з ${n}</p>
     ${heroHtml(120,true)}
     <p class="t">+${gained} досвіду ✨</p></div>
-  ${newS?`<div class="reward">${special?"Особлива святкова наліпка!":"Нова наліпка!"}<br><span class="bigstar" style="font-size:60px">${newS}</span></div>`:st<2?`<div class="reward">Набери 2 зірки, щоб отримати ${ctx.ev?"святкову ":""}наліпку</div>`:''}
+  ${goldS?`<div class="reward" style="background:linear-gradient(120deg,#FFE27A,#FFC53D);color:#5A3E00">🌟 Рідкісна золота наліпка — за тест без жодної помилки!<br><span class="bigstar" style="font-size:60px">${goldS}</span></div>`:""}${albDone?`<div class="reward">🎉 Альбом «${esc(albDone.n)}» зібрано повністю!${albumNow()?`<br>Відкрито новий альбом: ${albumNow().e} «${esc(albumNow().n)}»`:"<br>Ти зібрав усі альбоми — ти справжній колекціонер!"}</div>`:""}${newS?`<div class="reward">${special?"Особлива святкова наліпка!":"Нова наліпка!"}<br><span class="bigstar" style="font-size:60px">${newS}</span></div>`:st<2?`<div class="reward">Набери 2 зірки, щоб отримати ${ctx.ev?"святкову ":""}наліпку</div>`:''}
   <div style="display:grid;gap:10px;margin-top:auto"><button class="cta" id="ag">Ще раз</button><button class="cta ghost" id="hm">Назад</button></div>`,ctx.back);
   $('ag').onclick=ctx.again;$('hm').onclick=ctx.back;
   if(lvlAfter>lvlBefore)setTimeout(()=>levelUp(lvlBefore,lvlAfter),900);
@@ -1439,7 +1448,10 @@ function board(tab){
 
 function collection(){
   screen(`${topBar()}<div><h1>Моя колекція</h1><p class="s">Проходь тести на 2–3 зірки, щоб відкрити всі наліпки</p></div>
-  <div class="coll">${STICKERS.map(s=>P.stickers.includes(s)?`<div>${s}</div>`:`<div class="x">?</div>`).join('')}</div>
+  ${ALBUMS.map((A,i)=>{const got=A.l.filter(x=>P.stickers.includes(x)).length,open=i<=albumIdx();
+    return `<h3>${A.e} Альбом ${i+1}: ${esc(A.n)} <span class="s" style="font-weight:600">${open?`${got} з ${A.l.length}`:""}</span></h3>`+(open?`<div class="coll">${A.l.map(s=>P.stickers.includes(s)?`<div>${s}</div>`:`<div class="x">?</div>`).join('')}</div>`:`<p class="s" style="margin-top:-8px">🔒 Відкриється, коли збереш альбом «${esc(ALBUMS[i-1].n)}»</p>`)}).join('')}
+  <h3>🌟 Золоті наліпки</h3><p class="s" style="margin-top:-8px">Рідкісні: інколи даються за тест без жодної помилки</p>
+  <div class="coll">${GOLD.map(g=>(P.gold||[]).includes(g)?`<div style="background:linear-gradient(135deg,#FFE27A,#FFC53D)">${g}</div>`:`<div class="x">?</div>`).join('')}</div>
   ${Object.keys(P.cg||{}).length?`<h3>Наліпки класу</h3><p class="s" style="margin-top:-8px">За спільні цілі тижня</p><div class="coll">${Object.entries(P.cg).sort().map(([wk,s])=>`<div title="Тиждень з ${esc(wk.slice(8,10)+"."+wk.slice(5,7))}">${s}</div>`).join('')}</div>`:''}
   <h3>Святкові наліпки</h3><p class="s" style="margin-top:-8px">Їх можна отримати лише в день свята — за святковий тест</p>
   <div class="coll">${(DB.holidays||[]).filter(h=>h.kind==="holiday").map(h=>P.hst[h.id]?`<div title="${esc(h.name)}">${h.sticker}</div>`:`<div class="x" title="${esc(h.name)}">?<small>${h.d?h.d[0].split("-").reverse().join("."):"травень"}</small></div>`).join('')}</div>`,home);
