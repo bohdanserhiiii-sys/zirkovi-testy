@@ -230,6 +230,13 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
+.agrid{display:grid;gap:6px;width:100%}
+.acell{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:var(--rs);background:var(--card);font-weight:800;font-family:var(--display);color:var(--ink);padding:0;line-height:1;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none}
+.acell.done{background:var(--good-soft);border-color:var(--good);opacity:.75}
+.acell.hint{background:var(--sun);border-color:var(--sun)}
+.acell.pc span{visibility:hidden}.acell.pc{background:var(--acc)}.acell.pc.up,.acell.pc.done{background:var(--card)}.acell.pc.up span,.acell.pc.done span{visibility:visible}
+.shk{animation:shk .35s}@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.cbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.cbar i{display:block;height:100%;background:var(--acc);animation:cbar linear forwards}@keyframes cbar{from{width:100%}to{width:0}}
 .list2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .list2>*{min-width:0}
 @media (min-width:700px){
@@ -272,7 +279,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.14";
+const APP_VERSION="1.15";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -439,7 +446,7 @@ function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,c
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
   mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:VSEND,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
 // Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
-const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl"];
+const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl","att"];
 function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
   BK_KEYS.forEach(k=>o[k]=P[k]);o.misses=(P.misses||[]).slice(0,20);o.days=(P.days||[]).slice(-400);
   const s=JSON.stringify(o);return s.length<45000?s:""}catch(e){return ""}}
@@ -761,6 +768,7 @@ function home(){
   </div>
   ${goalHtml()}
   ${warmRow()}
+  ${attRow()}
   ${P.mq.length?`<button class="row" id="fix"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🔁</span><span class="grow"><span class="t">Робота над помилками</span><span class="topics">${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")} · відповідай правильно двічі — і питання зникне</span></span><span aria-hidden="true">›</span></button>`:''}
   <div class="list2">${(DB.future||[]).slice(0,1).map(w=>{const d=wkStart(w);return `<div class="row" style="cursor:default;opacity:.7"><span class="ic">🔒</span><span class="grow"><span class="t">${weekLabel(w)}</span><span class="topics">Відкриється ${d===dkey(new Date(nowD().getTime()+864e5))?"завтра":"в понеділок"}, ${d.slice(8)}.${d.slice(5,7)}</span></span></div>`}).join('')}${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
@@ -785,7 +793,7 @@ function home(){
   $('hero').onclick=()=>heroScreen();
   $('lbd').onclick=()=>board("all");
   $('col').onclick=collection;$('par').onclick=parents;$('tps').onclick=topicSubjects;
-  if($('wrm'))$('wrm').onclick=warmup;if($('fix'))$('fix').onclick=fixMistakes;
+  if($('wrm'))$('wrm').onclick=warmup;if($('att'))$('att').onclick=attMenu;if($('fix'))$('fix').onclick=fixMistakes;
   checkGoal();
   app.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>termScreen(DB.terms.find(t=>t.id===b.dataset.term)));
 }
@@ -866,6 +874,130 @@ function warmPool(){
   rest.forEach(q=>{if(pick.length<5&&!pick.includes(q))pick.push(q)});
   return pick;
 }
+/* ---------- Уважність (міні-ігри; завдання генеруються, не з програми) ---------- */
+const ATT_GAMES={
+  schulte:{e:"🔢",name:"Таблиця Шульте",d:"Знайди числа по порядку якнайшвидше"},
+  odd:{e:"🔍",name:"Знайди відмінне",d:"Серед однакових картинок одна трохи інша"},
+  chg:{e:"👀",name:"Що змінилося?",d:"Запам'ятай картинки й знайди нову"},
+  pair:{e:"🃏",name:"Знайди пару",d:"Відкривай картки й шукай однакові"}};
+const ATT_DAILY=3; // скільки разів на день гра дає досвід
+function attState(){if(!P.att||typeof P.att!=="object")P.att={best:{},day:"",n:{}};if(P.att.day!==today()){P.att.day=today();P.att.n={}}return P.att}
+function attRow(){return `<button class="row" id="att"><span class="ic" style="background:var(--acc-soft);color:var(--acc)">🎯</span><span class="grow"><span class="t">Уважність</span><span class="topics">Ігри, щоб тренувати увагу і пам'ять</span></span><span aria-hidden="true">›</span></button>`}
+function attMenu(){
+  const A=attState();
+  screen(`${topBar()}<h1>🎯 Уважність</h1><p class="s">Короткі ігри для концентрації. Кожна гра дає досвід ✨ перші ${ATT_DAILY} рази на день.</p>
+  <div class="list2">${Object.entries(ATT_GAMES).map(([k,g])=>{const b=A.best[k];return `<button class="row" data-g="${k}"><span class="ic">${g.e}</span><span class="grow"><span class="t">${g.name}</span><span class="topics">${g.d}${b?` · рекорд: ${esc(b.txt)}`:""}</span></span><span class="stars">${b?starStr(b.st):""}</span></button>`}).join('')}</div>`,home);
+  wireBack(home);
+  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>({schulte:attSchulte,odd:attOdd,chg:attChg,pair:attPair})[b.dataset.g]());
+}
+function attHead(k,info){return `${topBar(`<span class="pill" id="ainfo">${info||""}</span>`)}<h1 style="font-size:24px">${ATT_GAMES[k].e} ${ATT_GAMES[k].name}</h1>`}
+function attSet(t){const e=$('ainfo');if(e)e.textContent=t}
+function attFinish(k,st,txt,better,again){
+  const A=attState();A.n[k]=(A.n[k]||0)+1;const pays=A.n[k]<=ATT_DAILY;
+  const prev=A.best[k];if(!prev||better(prev)){A.best[k]=Object.assign({st,txt},better.rec||{})}
+  const lvlBefore=levelOf(P.xp);let gained=0;
+  if(pays){gained=5+st*5;P.xp+=gained;P.stars+=st;const wk=weekId();if(P.wk!==wk){P.wk=wk;P.ws=0}P.ws+=st}
+  markDay();save();sync();if(st>=2)confetti();
+  say(st===3?"Чудова уважність!":st===2?"Гарна робота!":"Добре! Спробуй ще раз");
+  screen(`<div style="text-align:center;padding-top:10px;display:grid;gap:8px;justify-items:center">
+    <div>${[0,1,2].map(i=>`<span class="bigstar" style="font-size:52px;animation-delay:${i*.2}s;${i<st?'':'color:var(--line)'}">★</span>`).join('')}</div>
+    <h1>${st===3?"Чудова уважність!":st===2?"Гарна робота!":"Добре, спробуй ще!"}</h1>
+    <p class="s">${esc(txt)}${A.best[k]&&A.best[k].txt===txt&&prev?" · новий рекорд! 🏆":""}</p>
+    ${heroHtml(110,true)}
+    <p class="t">${pays?`+${gained} досвіду ✨`:`Досвід за цю гру сьогодні вже зароблено — можна грати для тренування`}</p></div>
+  <div style="display:grid;gap:10px;margin-top:auto"><button class="cta" id="ag">Ще раз</button><button class="cta ghost" id="hm">До ігор</button></div>`,attMenu);
+  $('ag').onclick=again;$('hm').onclick=attMenu;
+  const lvlAfter=levelOf(P.xp);if(lvlAfter>lvlBefore)setTimeout(()=>levelUp(lvlBefore,lvlAfter),900);
+}
+const shake=el=>{el.classList.remove('shk');void el.offsetWidth;el.classList.add('shk')};
+
+/* 1. Таблиця Шульте */
+function attSchulte(size){
+  const A=attState();size=size||((A.best.schulte&&A.best.schulte.n===16&&A.best.schulte.st===3)?25:16);
+  const side=Math.sqrt(size),nums=shuffle([...Array(size)].map((_,i)=>i+1));let next=1,miss=0,t0=0,timer=null;
+  screen(`${attHead("schulte","⏱ 0 с")}
+  <p class="s">Натискай числа від 1 до ${size} по порядку. Шукай очима, не поспішай пальцем!</p>
+  <div class="tabs">${[16,25].map(n=>`<button class="${n===size?'on':''}" data-sz="${n}">${Math.sqrt(n)}×${Math.sqrt(n)}</button>`).join('')}</div>
+  <p class="t" style="text-align:center;margin:0">Знайди: <b id="snext" style="font-size:26px">1</b></p>
+  <div class="agrid" style="grid-template-columns:repeat(${side},1fr)">${nums.map(n=>`<button class="acell" data-n="${n}" style="font-size:${side===4?30:26}px">${n}</button>`).join('')}</div>`,attMenu);
+  wireBack(()=>{clearInterval(timer);attMenu()});
+  app.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{clearInterval(timer);attSchulte(+b.dataset.sz)});
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{
+    if(!t0){t0=Date.now();timer=setInterval(()=>attSet("⏱ "+Math.floor((Date.now()-t0)/1000)+" с"),250)}
+    if(+b.dataset.n!==next){miss++;shake(b);return}
+    b.classList.add('done');b.disabled=true;next++;if($('snext'))$('snext').textContent=next;
+    if(next>size){clearInterval(timer);const sec=Math.round((Date.now()-t0)/1000);
+      const lim=size===16?[35,60]:[60,100];let st=sec<=lim[0]?3:sec<=lim[1]?2:1;if(miss>4)st=Math.max(1,st-1);
+      const better=p=>p.n!==size?size>p.n:sec<p.sec;better.rec={n:size,sec};
+      attFinish("schulte",st,`${Math.sqrt(size)}×${Math.sqrt(size)} за ${sec} с, помилок: ${miss}`,better,()=>attSchulte(size))}});
+}
+
+/* 2. Знайди відмінне */
+const ODD_PAIRS=[["😀","😃"],["🙂","🙃"],["😊","☺️"],["🐱","😺"],["🌑","🌚"],["🕐","🕑"],["🕒","🕓"],["📕","📗"],["🔵","🟣"],["❤️","🧡"],["⭐","🌟"],["🍏","🍐"],["🐞","🐝"],["🦊","🐱"],["🌼","🌻"],["🔒","🔓"],["🍦","🍧"],["⬆️","⤴️"],["👆","☝️"],["⚽","🏀"]];
+const ODD_MIRROR=["🐟","🦆","🚗","🐌","🦒","🚲","🐘","🦔","🐢","🚀","🐿️","🦕","🐎","🚜","🦜"];
+function attOdd(){
+  const R=8;let r=0,ok=0,miss=0,t0=Date.now();
+  const round=()=>{
+    if(r>=R){const sec=Math.round((Date.now()-t0)/1000);let st=ok===R&&miss<=1?3:ok>=R-2&&miss<=3?2:1;if(sec>R*12)st=Math.max(1,st-1);
+      const better=p=>ok>p.ok||(ok===p.ok&&sec<p.sec);better.rec={ok,sec};
+      return attFinish("odd",st,`Знайдено ${ok} з ${R} за ${sec} с`,better,attOdd)}
+    const side=r<3?4:r<6?5:6,n=side*side,pos=Math.floor(Math.random()*n);let base,odd,mirror=false;
+    if(Math.random()<.35){base=ODD_MIRROR[Math.floor(Math.random()*ODD_MIRROR.length)];odd=base;mirror=true}
+    else{const p=ODD_PAIRS[Math.floor(Math.random()*ODD_PAIRS.length)];[base,odd]=Math.random()<.5?p:[p[1],p[0]]}
+    let tries=0;
+    screen(`${attHead("odd",`${r+1} / ${R}`)}<p class="s">Знайди картинку, яка відрізняється від інших${mirror?" (подивись, куди вона дивиться)":""}.</p>
+    <div class="agrid" style="grid-template-columns:repeat(${side},1fr)">${[...Array(n)].map((_,i)=>`<button class="acell" data-i="${i}" style="font-size:${side===4?34:side===5?28:24}px"><span ${i===pos&&mirror?'style="display:inline-block;transform:scaleX(-1)"':''}>${i===pos?odd:base}</span></button>`).join('')}</div>`,attMenu);
+    wireBack(attMenu);
+    app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+      if(+b.dataset.i===pos){if(!tries)ok++;b.classList.add('done');r++;setTimeout(round,350)}
+      else{tries++;miss++;shake(b);if(tries>=3){const c=app.querySelector(`[data-i="${pos}"]`);c.classList.add('hint');r++;setTimeout(round,1100)}}});
+  };round();
+}
+
+/* 3. Що змінилося? */
+const CHG_POOL=["🍎","🍌","🍇","🍓","🥕","🌽","🐶","🐱","🐰","🐸","🐻","🦁","🚗","🚌","✈️","🚀","⚽","🎈","🎁","📚","✏️","🎸","🌞","🌙","⭐","🌈","☂️","🔑","🧸","🍦","🎩","🦋"];
+function attChg(){
+  const R=6;let r=0,ok=0,cnt=4;
+  const round=()=>{
+    if(r>=R){const st=ok>=6?3:ok>=4?2:1;const better=p=>ok>p.ok||(ok===p.ok&&cnt>p.cnt);better.rec={ok,cnt};
+      return attFinish("chg",st,`Правильно ${ok} з ${R}, найбільше картинок: ${cnt}`,better,attChg)}
+    const pool=shuffle(CHG_POOL),items=pool.slice(0,cnt),fresh=pool[cnt],pos=Math.floor(Math.random()*cnt);
+    const show=Math.max(3000,cnt*900);const cols=cnt<=4?2:3;
+    screen(`${attHead("chg",`${r+1} / ${R}`)}<p class="s" id="cmsg">Запам'ятай картинки! 🧠</p>
+    <div class="cbar"><i id="cbar" style="animation-duration:${show}ms"></i></div>
+    <div class="agrid" id="cgrid" style="grid-template-columns:repeat(${cols},1fr);max-width:${cols*110}px;margin:0 auto;width:100%">${items.map(x=>`<div class="acell" style="font-size:40px">${x}</div>`).join('')}</div>`,attMenu);
+    wireBack(()=>{clearTimeout(tm);attMenu()});say("Запам'ятай картинки");
+    const tm=setTimeout(()=>{if(!$('cgrid'))return;
+      $('cgrid').innerHTML=items.map((_,i)=>`<div class="acell" style="font-size:40px;opacity:.25">❔</div>`).join('');
+      setTimeout(()=>{if(!$('cgrid'))return;const now=items.slice();now[pos]=fresh;const order=shuffle(now.map((x,i)=>i));
+        $('cmsg').textContent="Яка картинка нова? Натисни на неї.";$('cbar').parentElement.remove();
+        $('cgrid').innerHTML=now.map((x,i)=>`<button class="acell" data-i="${i}" style="font-size:40px">${x}</button>`).join('');
+        app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+          app.querySelectorAll('[data-i]').forEach(z=>z.disabled=true);
+          if(+b.dataset.i===pos){ok++;b.classList.add('done');if(cnt<9)cnt++}
+          else{shake(b);app.querySelector(`[data-i="${pos}"]`).classList.add('hint');if(cnt>4)cnt--}
+          r++;setTimeout(round,1000)})},700)},show);
+  };round();
+}
+
+/* 4. Знайди пару */
+const PAIR_POOL=["🐶","🐱","🦊","🐼","🐸","🐵","🦁","🐯","🐨","🐷","🐙","🦋","🐢","🦄","🐳","🐝"];
+function attPair(){
+  const pairs=6,cards=shuffle(shuffle(PAIR_POOL).slice(0,pairs).flatMap(x=>[x,x]));let open=[],found=0,moves=0,lock=false,t0=Date.now();
+  screen(`${attHead("pair","Ходів: 0")}<p class="s">Відкривай по дві картки. Запам'ятовуй, де що лежить!</p>
+  <div class="agrid" style="grid-template-columns:repeat(4,1fr)">${cards.map((x,i)=>`<button class="acell pc" data-i="${i}" style="font-size:36px"><span>${x}</span></button>`).join('')}</div>`,attMenu);
+  wireBack(attMenu);
+  app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+    if(lock||b.classList.contains('up')||b.classList.contains('done'))return;
+    b.classList.add('up');open.push(b);if(open.length<2)return;
+    moves++;attSet("Ходів: "+moves);const [a,c]=open;open=[];
+    if(cards[a.dataset.i]===cards[c.dataset.i]){a.classList.add('done');c.classList.add('done');found++;
+      if(found===pairs){const sec=Math.round((Date.now()-t0)/1000);const st=moves<=10?3:moves<=15?2:1;
+        const better=p=>moves<p.moves;better.rec={moves};
+        setTimeout(()=>attFinish("pair",st,`Усі пари за ${moves} ходів (${sec} с)`,better,attPair),500)}}
+    else{lock=true;setTimeout(()=>{a.classList.remove('up');c.classList.remove('up');lock=false},850)}});
+}
+
 function warmRow(){
   const d=P.warm[today()];
   return `<button class="row" id="wrm"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">☀️</span><span class="grow"><span class="t">Розминка дня</span><span class="topics">${d!=null?`Сьогодні вже зроблено ${starStr(d)} · можна ще раз`:"5 питань із минулих тижнів, щоб нічого не забулося"}</span></span>${d!=null?'<span class="stars">✓</span>':'<span aria-hidden="true">›</span>'}</button>`;
