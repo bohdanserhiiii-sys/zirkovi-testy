@@ -217,7 +217,7 @@ function statsData_() {
   var per = {}, byDay = {};
   pr.forEach(function (r) { per[r[0]] = {name: r[1] + ' ' + r[2], cls: r[3], v: r[15], lvl: r[6], xp: r[7], days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0}; });
   ur.forEach(function (r) {
-    var day = String(r[1]), id = r[2], p = per[id] || (per[id] = {name: r[3] + ' ' + r[4], cls: r[5], v: r[8], lvl: '', xp: '', days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0});
+    var day = r[1] instanceof Date ? kyivDay_(r[1]) : String(r[1]), id = r[2], p = per[id] || (per[id] = {name: r[3] + ' ' + r[4], cls: r[5], v: r[8], lvl: '', xp: '', days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0});
     p.days++; p.n += Number(r[6]) || 0; p.m += Number(r[7]) || 0;
     if (!p.first || day < p.first) p.first = day;
     if (!p.last || day > p.last) p.last = day;
@@ -250,7 +250,7 @@ function summary_() {
   var head = ['Учень', 'Клас', 'Версія', 'Перший день', 'Останній день', 'Днів заходив', 'Запусків усього', 'Хвилин усього', 'Запусків на день', 'Хвилин на день', 'Сьогодні запусків', 'Сьогодні хвилин', 'Рівень', 'Досвід'];
   list.sort(function (a, b) { return b.m - a.m; });
   var body = list.map(function (p) {
-    return [p.name, p.cls, p.v, p.first, p.last, p.days, p.n, p.m, p.days ? r1(p.n / p.days) : 0, p.days ? r1(p.m / p.days) : 0, p.tn, p.tm, p.lvl, p.xp];
+    return [p.name, p.cls, "'" + p.v, p.first, p.last, p.days, p.n, p.m, p.days ? r1(p.n / p.days) : 0, p.days ? r1(p.m / p.days) : 0, p.tn, p.tm, p.lvl, p.xp];
   });
   var at = top.length + 2;
   sh.getRange(at, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#FFE7A8');
