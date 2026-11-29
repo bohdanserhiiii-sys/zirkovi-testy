@@ -1,13 +1,15 @@
 // «Зіркові тести»: рейтинг класу, привітання між учнями і статистика використання.
 // Таблиця «Рейтинг класу — Зіркові тести» у папці «Тести Інтелект».
 // Аркуші: перший — рейтинг; «Використання» — запуски й хвилини по днях;
-// «Привітання» — готові фрази, які діти надсилають одне одному; «Підсумок» — статистика для Сергія.
+// «Привітання» — готові фрази, які діти надсилають одне одному; «Підсумок» — статистика для Сергія;
+// «Резерв» — резервна копія прогресу кожної дитини (для відновлення на новому пристрої).
 var SHEET_ID = '1PMbF4EEBXutPE3ometx1nO-wrO5aezpDyZx55FPPs48';
 var COLS = ['id','first','last','cls','world','face','lvl','xp','stars','m','u','s','mp','up','sp','v','updated','bd'];
 var NUMS = {lvl:1,xp:1,stars:1,m:1,u:1,s:1,mp:1,up:1,sp:1};
 var USE_COLS = ['key','day','id','first','last','cls','launches','minutes','v','updated'];
 var MSG_COLS = ['time','day','cls','from','fromName','to','k'];
 var GREET_COUNT = 8;
+var BK_COLS = ['id','updated','data'];
 var CHAT_COLS = ['time','msgId','cls','id','name','face','text','reports','hidden'];
 // Чат: модерація — видаліть рядок на аркуші «Чат» або поставте 1 у стовпці hidden.
 // Вимкнути весь чат: аркуш «Налаштування», клітинка B1 = НІ.
@@ -62,7 +64,28 @@ function upsertPlayer_(d, id) {
   for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) { at = i + 2; break; }
   if (at < 0) at = n + 1;
   sh.getRange(at, 1, 1, COLS.length).setValues([row]);
+  if (typeof d.bk === 'string' && d.bk.length > 2 && d.bk.length < 45000 && d.bk.charAt(0) === '{') saveBackup_(id, d.bk);
   return {ok:true};
+}
+function saveBackup_(id, data) {
+  var sh = tab_('Резерв', BK_COLS), n = sh.getLastRow();
+  var ids = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues() : [];
+  var at = -1;
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) { at = i + 2; break; }
+  if (at < 0) at = n + 1;
+  sh.getRange(at, 1, 1, 3).setValues([[id, new Date(), data]]);
+}
+// Віддає резервну копію лише тому, хто знає id і точне ім'я та прізвище з рейтингу.
+function restore_(p) {
+  var id = txt_(p.id, 64), low = function (x) { return String(x || '').trim().toLowerCase(); };
+  if (!id) return {ok:false};
+  var sh = sheet_(), n = sh.getLastRow();
+  var rows = n > 1 ? sh.getRange(2, 1, n - 1, COLS.length).getValues() : [];
+  var me = rows.filter(function (r) { return String(r[0]) === id; })[0];
+  if (!me || low(me[1]) !== low(p.first) || low(me[2]) !== low(p.last)) return {ok:false, why:'nomatch'};
+  var bs = ss_().getSheetByName('Резерв'), m = bs ? bs.getLastRow() : 0;
+  var b = m > 1 ? bs.getRange(2, 1, m - 1, 3).getValues().filter(function (r) { return String(r[0]) === id; })[0] : null;
+  return {ok:true, bk: b ? String(b[2]) : ''};
 }
 
 // The app sends running totals for the last few days, so repeating a request is harmless.
@@ -99,6 +122,7 @@ function addMsg_(d, from) {
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (p.t === 'restore') return out_(restore_(p));
   if (p.t === 'chat' || p.t === 'report') {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
