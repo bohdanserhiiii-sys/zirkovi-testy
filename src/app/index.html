@@ -259,7 +259,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.4";
+const APP_VERSION="1.5";
 const STATS_SHEET="https://docs.google.com/spreadsheets/d/1PMbF4EEBXutPE3ometx1nO-wrO5aezpDyZx55FPPs48/edit";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
@@ -925,13 +925,10 @@ function parents(){
   ${P.profile.test?`<h3>🧪 Тестовий режим</h3>
   <button class="row" id="sts"><span class="ic">📊</span><span class="grow"><span class="t">Статистика додатку</span><span class="topics">Скільки дітей встановили, як часто й скільки хвилин заходять (Google-таблиця, вкладка «Підсумок»)</span></span><span aria-hidden="true">›</span></button>
   <button class="row" id="prv"><span class="ic">🎄</span><span class="grow"><span class="t">Переглянути свята</span><span class="topics">${PREVIEW?"Зараз показую: "+esc((DB.holidays.find(h=>h.id===PREVIEW)||{}).name||""):"Як виглядатиме додаток у святкові дні"}</span></span><span aria-hidden="true">›</span></button>`:''}
-  <div class="foot"><button class="link" id="rs">Скинути прогрес</button></div><div id="cf"></div>`,home);
+`,home);
   wireBack(home);
   if($('sts'))$('sts').onclick=()=>openExternal(STATS_SHEET);
   if($('prv'))$('prv').onclick=previewList;
-  $('rs').onclick=()=>{$('cf').innerHTML=`<div class="reward" style="display:grid;gap:10px">Стерти всі зірки, досвід і наліпки на цьому пристрої? Ім'я залишиться.<button class="cta" id="yes" style="background:var(--bad)">Так, стерти</button><button class="cta ghost" id="no">Ні</button></div>`;
-    $('yes').onclick=()=>{P=Object.assign(P,{stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{}});P.profile.off=[];save();sync();home()};
-    $('no').onclick=parents};
 }
 
 function previewList(){
