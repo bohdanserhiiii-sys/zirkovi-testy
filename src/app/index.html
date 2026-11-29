@@ -295,7 +295,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.21";
+const APP_VERSION="1.22";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -442,8 +442,11 @@ function fitGrids(){const gs=[...app.querySelectorAll('.agrid,.bsg')];if(!gs.len
   if(over>0){const H=gs.reduce((a,g)=>a+g.offsetHeight,0),f=Math.max(.3,(H-over-8)/H);
     gs.forEach(g=>{g.style.maxWidth=Math.max(120,Math.floor(g.offsetWidth*f))+"px"})}
   gs.forEach(g=>{const cw=(g.querySelector('.acell,.bc')||{}).offsetWidth||0;g.style.setProperty('--cw',cw+'px')})}
-window.addEventListener('resize',()=>setTimeout(fitGrids,60));
-new MutationObserver(()=>{if(app.querySelector('.agrid,.bsg'))requestAnimationFrame(fitGrids)}).observe(document.getElementById('app'),{childList:true});
+function fitChat(){const c=app.querySelector('.chatlog');if(!c)return;const atEnd=c.scrollHeight-c.scrollTop-c.clientHeight<40;
+  c.style.maxHeight="none";c.style.minHeight="0";c.style.height="100px";app.style.minHeight="0";const vh=(window.visualViewport?visualViewport.height:innerHeight);
+  const top=app.getBoundingClientRect().top+window.scrollY,bp=parseFloat(getComputedStyle(document.body).paddingBottom)||0,rest=top+app.offsetHeight+bp-100;app.style.minHeight="";c.style.height=Math.max(140,Math.floor(vh-rest-2))+"px";if(atEnd)c.scrollTop=c.scrollHeight}
+window.addEventListener('resize',()=>setTimeout(()=>{fitGrids();fitChat()},60));if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(fitChat,60));
+new MutationObserver(()=>{if(app.querySelector('.agrid,.bsg'))requestAnimationFrame(fitGrids);if(app.querySelector('.chatlog'))requestAnimationFrame(fitChat)}).observe(document.getElementById('app'),{childList:true});
 function wireBack(fn){const b=$('bk');if(b)b.onclick=fn}
 
 /* ---------- Data ---------- */
