@@ -54,6 +54,7 @@ function upsertPlayer_(d, id) {
   var row = COLS.map(function (c) {
     if (c === 'updated') return new Date();
     if (c === 'bd') return bd;
+    if (c === 'v') return "'" + txt_(d.v, 10).replace(/^'/, '');
     return NUMS[c] ? num_(d[c]) : txt_(d[c], c === 'face' ? 16 : 40);
   });
   var sh = sheet_();
@@ -208,6 +209,8 @@ function chatFor_(rooms) {
 
 // «Підсумок»: скільки учнів встановили додаток, як часто й скільки хвилин ним користуються.
 // Тестовий акаунт (клас TEST) не враховується.
+// Таблиця могла перетворити версію «1.5» на дату 1 травня — повертаємо як було.
+function ver_(v) { return v instanceof Date ? v.getDate() + '.' + (v.getMonth() + 1) : String(v || '').replace(/^'/, ''); }
 function statsData_() {
   var ss = ss_();
   var pr = sheet_().getDataRange().getValues().slice(1).filter(function (r) { return r[0] && String(r[3]) !== 'TEST'; });
@@ -215,9 +218,9 @@ function statsData_() {
   var ur = us ? us.getDataRange().getValues().slice(1).filter(function (r) { return r[0] && String(r[5]) !== 'TEST'; }) : [];
   var today = kyivDay_(), week = kyivDay_(new Date(Date.now() - 6 * 864e5));
   var per = {}, byDay = {};
-  pr.forEach(function (r) { per[r[0]] = {name: r[1] + ' ' + r[2], cls: r[3], v: r[15], lvl: r[6], xp: r[7], days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0}; });
+  pr.forEach(function (r) { per[r[0]] = {name: r[1] + ' ' + r[2], cls: r[3], v: ver_(r[15]), lvl: r[6], xp: r[7], days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0}; });
   ur.forEach(function (r) {
-    var day = r[1] instanceof Date ? kyivDay_(r[1]) : String(r[1]), id = r[2], p = per[id] || (per[id] = {name: r[3] + ' ' + r[4], cls: r[5], v: r[8], lvl: '', xp: '', days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0});
+    var day = r[1] instanceof Date ? kyivDay_(r[1]) : String(r[1]), id = r[2], p = per[id] || (per[id] = {name: r[3] + ' ' + r[4], cls: r[5], v: ver_(r[8]), lvl: '', xp: '', days: 0, n: 0, m: 0, first: '', last: '', tn: 0, tm: 0});
     p.days++; p.n += Number(r[6]) || 0; p.m += Number(r[7]) || 0;
     if (!p.first || day < p.first) p.first = day;
     if (!p.last || day > p.last) p.last = day;
