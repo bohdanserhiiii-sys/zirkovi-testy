@@ -230,6 +230,8 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .emo{display:flex;gap:4px;overflow-x:auto}
 .emo button{border:2px solid var(--line);background:var(--card);border-radius:var(--rs);font-size:22px;padding:4px 8px;flex-shrink:0}
 /* Tablets: wider card, bigger type and targets, lists in two columns */
+.bsw{display:grid;gap:10px}
+@media (orientation:landscape) and (min-width:700px){.bsw{grid-template-columns:3fr 2fr;align-items:start;gap:20px}.bsw .bsg.sm{max-width:300px}}
 .bsg{display:grid;grid-template-columns:18px repeat(6,1fr);gap:4px;width:100%;max-width:360px;margin:0 auto}
 .bsg.sm{max-width:220px;gap:2px}.bsg .lb{display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--muted,#888)}
 .bc{aspect-ratio:1;border:2px solid var(--line);border-radius:8px;background:var(--card);padding:0;font-size:18px;line-height:1;display:grid;place-items:center}
@@ -239,6 +241,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .bc.pend,.acell.pend{opacity:.5}.bc:not(:disabled){cursor:pointer}
 .agrid{display:grid;gap:6px;width:100%;margin:0 auto}
 .acell{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:var(--rs);background:var(--card);font-weight:800;font-family:var(--display);color:var(--ink);padding:0;line-height:1;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none}
+.acell.win{background:var(--sun);border-color:var(--sun);animation:pop .5s ease 2}
 .acell.done{background:var(--good-soft);border-color:var(--good);opacity:.75}
 .acell.hint{background:var(--sun);border-color:var(--sun)}
 .acell.pc span{visibility:hidden}.acell.pc{background:var(--acc)}.acell.pc.up,.acell.pc.done{background:var(--card)}.acell.pc.up span,.acell.pc.done span{visibility:visible}
@@ -286,7 +289,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.17";
+const APP_VERSION="1.18";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -427,11 +430,14 @@ function screen(html,back){backFn=back||null;onHome=false;if(typeof homeFx==="fu
 window.ztBack=function(){const ov=document.querySelector('.modal,.hsplash');if(ov){ov.remove();return}if(backFn){backFn();return}if(AB&&AB.exit)AB.exit()};
 const topBar=(right)=>`<div class="top"><button class="back" id="bk">‹ Назад</button><span class="grow"></span>${right||`<span class="pill">★ ${P.stars}</span>`}</div>`;
 // Ігрове поле завжди вміщається на екран без прокручування (планшети, альбомна орієнтація)
-function fitGrids(){app.querySelectorAll('.agrid').forEach(g=>{g.style.maxWidth="";const top=g.getBoundingClientRect().top+window.scrollY;
-  const avail=window.innerHeight-top-16,h=g.offsetHeight;if(h>avail&&avail>120)g.style.maxWidth=Math.floor(g.offsetWidth*avail/h)+"px";
-  const cw=(g.querySelector('.acell')||{}).offsetWidth||0;g.style.setProperty('--cw',cw+'px')})}
+function fitGrids(){const gs=[...app.querySelectorAll('.agrid,.bsg')];if(!gs.length)return;
+  gs.forEach(g=>{if(g.dataset.mw==null)g.dataset.mw=g.style.maxWidth||"";g.style.maxWidth=g.dataset.mw});
+  const over=document.documentElement.scrollHeight-window.innerHeight;
+  if(over>0){const H=gs.reduce((a,g)=>a+g.offsetHeight,0),f=Math.max(.3,(H-over-8)/H);
+    gs.forEach(g=>{g.style.maxWidth=Math.max(120,Math.floor(g.offsetWidth*f))+"px"})}
+  gs.forEach(g=>{const cw=(g.querySelector('.acell,.bc')||{}).offsetWidth||0;g.style.setProperty('--cw',cw+'px')})}
 window.addEventListener('resize',()=>setTimeout(fitGrids,60));
-new MutationObserver(()=>{if(app.querySelector('.agrid'))requestAnimationFrame(fitGrids)}).observe(document.getElementById('app'),{childList:true});
+new MutationObserver(()=>{if(app.querySelector('.agrid,.bsg'))requestAnimationFrame(fitGrids)}).observe(document.getElementById('app'),{childList:true});
 function wireBack(fn){const b=$('bk');if(b)b.onclick=fn}
 
 /* ---------- Data ---------- */
@@ -1107,14 +1113,15 @@ function gameScreen(g){
     if(g.status==="done"){gStop();return}
     try{const d=await gApi({op:"get",gid:g.gid});if(d&&d.game&&$('gm-'+g.gid)&&!busy){const ch=d.game.upd!==g.upd;g=d.game;if(ch){render();if(myTurn(g))say("Твій хід!")}}}catch(e){}},2500);
 }
-function tttBoardHtml(b,active){return `<div class="agrid ttt" style="grid-template-columns:repeat(3,1fr);max-width:330px">${b.map((x,i)=>`<button class="acell" ${active&&!x?`data-c="${i}"`:"disabled"} style="font-size:54px;color:${x==="X"?"var(--acc)":"var(--bad)"}">${x==="X"?"✕":x==="O"?"○":""}</button>`).join('')}</div>`}
+function tttLine(b){const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];return L.find(([a,c,d])=>b[a]&&b[a]===b[c]&&b[a]===b[d])||[]}
+function tttBoardHtml(b,active){const W=tttLine(b||[]);return `<div class="agrid ttt" style="grid-template-columns:repeat(3,1fr);max-width:330px">${b.map((x,i)=>`<button class="acell${W.includes(i)?" win":""}" ${active&&!x?`data-c="${i}"`:"disabled"} style="font-size:clamp(22px,calc(var(--cw,90px)*.6),54px);color:${x==="X"?"var(--acc)":"var(--bad)"}">${x==="X"?"✕":x==="O"?"○":""}</button>`).join('')}</div>`}
 function bsGrid(cellFn,small,click){return `<div class="bsg${small?' sm':''}"><span></span>${[...COLL].map(c=>`<span class="lb">${c}</span>`).join('')}${[...Array(BSN)].map((_,r)=>`<span class="lb">${r+1}</span>`+[...Array(BSN)].map((_,q)=>{const i=r*BSN+q,c=cellFn(i);return `<button class="bc ${c.cls||''}" ${click&&c.can?`data-c="${i}"`:"disabled"} aria-label="${COLL[q]}${r+1}">${c.t||""}</button>`}).join('')).join('')}</div>`}
 function bsBoardsHtml(g,active){
   const S=g.shots||{me:{},op:{}},mine={};(g.myShips||[]).forEach(s=>s.forEach(c=>mine[c]=1));const opS={};(g.opShips||[]).forEach(s=>s.forEach(c=>opS[c]=1));
   const enemy=i=>{const s=S.me[i];return s==="s"?{cls:"sunk",t:"🔥"}:s==="h"?{cls:"hit",t:"💥"}:s==="m"?{cls:"miss",t:"•"}:s==="x"?{cls:"miss",t:""}:opS[i]?{cls:"ship"}:{can:true}};
   const own=i=>{const s=S.op[i];return s==="s"?{cls:"sunk",t:"🔥"}:s==="h"?{cls:"hit",t:"💥"}:s==="m"?{cls:"miss",t:"•"}:mine[i]?{cls:"ship"}:{cls:s==="x"?"miss":""}};
-  return `<p class="s" style="margin:0">Поле суперника${active?" — натисни, куди стріляти":""} · потоплено ${(g.sunkOp||[]).length} з ${BS_SIZES.length}</p>${bsGrid(enemy,false,active)}
-  <p class="s" style="margin:0">Моє поле</p>${bsGrid(own,true,false)}`;
+  return `<div class="bsw"><div><p class="s" style="margin:0 0 4px">Поле суперника${active?" — натисни, куди стріляти":""} · потоплено ${(g.sunkOp||[]).length} з ${BS_SIZES.length}</p>${bsGrid(enemy,false,active)}</div>
+  <div><p class="s" style="margin:0 0 4px">Моє поле</p>${bsGrid(own,true,false)}</div></div>`;
 }
 
 /* --- розстановка кораблів --- */
@@ -1154,7 +1161,7 @@ function tttLocal(mode){
   let b=Array(9).fill(""),turn="X",fin="",first=mode==="ai"&&Math.random()<.5?"O":"X";turn=first;
   const W=gStats();
   const draw=()=>{const who=mode==="ai"?(turn==="X"?"Твій хід (✕)":"Комп'ютер думає…"):(turn==="X"?"Хід ✕":"Хід ○");
-    const sub=fin?(fin==="draw"?"Нічия 🤝":mode==="ai"?(fin==="X"?"Ти переміг! 🏆":"Цього разу переміг комп'ютер 🤖"):(fin==="X"?"Переміг ✕ 🏆":"Переміг ○ 🏆")):who;
+    const sub=fin?(fin==="draw"?"Нічия 🤝":mode==="ai"?(fin==="X"?"Ти переміг — три ✕ в ряд! 🏆":"Комп'ютер склав три ○ в ряд 🤖 Спробуй ще!"):(fin==="X"?"Переміг ✕ 🏆":"Переміг ○ 🏆")):who;
     screen(`${topBar(`<span class="pill">${mode==="ai"?"🤖":"👫"}</span>`)}<h1 style="font-size:22px">❌⭕ ${mode==="ai"?"Хрестики-нолики з комп'ютером":"Хрестики-нолики вдвох"}</h1>
     <p class="t" style="margin:0">${sub}</p>${tttBoardHtml(b,!fin&&(mode==="two"||turn==="X"))}
     ${fin?`<button class="cta" id="tag">Ще раз</button><button class="cta ghost" id="tbk">До ігор</button>`:''}`,gamesMenu);
