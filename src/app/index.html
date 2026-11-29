@@ -267,7 +267,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.7";
+const APP_VERSION="1.8";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -351,7 +351,8 @@ function applyWorld(){if(P.profile&&P.profile.world)document.documentElement.dat
 /* ---------- Progress (this device) ---------- */
 const KEY="zirkovi-testy-v1";
 let P={stars:0,best:{},stickers:[],days:[],log:{},misses:[],xp:0,sx:{},profile:null,cfg:{},lb:null,
-  hst:{},hseen:{},fseen:[],use:{},inbox:[],inSeen:"",sent:{},bdSeen:""};
+  hst:{},hseen:{},fseen:[],use:{},inbox:[],inSeen:"",sent:{},bdSeen:"",
+  mq:[],wl:{},ws:0,wk:"",warm:{},cg:{}};
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)P=Object.assign(P,v)}catch(e){}
   if(!P.xp&&P.stars)P.xp=P.stars*10;
   if(P.profile&&!P.profile.off)P.profile.off=[];
@@ -373,6 +374,11 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const starStr=n=>"★".repeat(n)+"☆".repeat(3-n);
 const bestOf=(w,k)=>P.best[w+"/"+k]||0;
+// Тиждень = дата його понеділка (YYYY-MM-DD)
+function weekId(d){d=d?new Date(d):nowD();d.setDate(d.getDate()-(d.getDay()+6)%7);return dkey(d)}
+const qid=q=>(q._k||"")+"|"+q.q+"|"+(q.w||q.a||"");
+const CLASS_ST=["🤝","🎡","🛸","🐉","🌻","⛵","🎠","🏔️","🦩","🧩","🎪","🌟"];
+const classSticker=wk=>CLASS_ST[Math.round(new Date(wk).getTime()/6048e5)%CLASS_ST.length];
 const $=id=>document.getElementById(id);
 const AB=window.AndroidBridge||null;
 function say(text){text=String(text).replace(/[«»]/g,"");
@@ -413,9 +419,9 @@ async function refreshRemote(){
 /* ---------- Class leaderboard ---------- */
 function payload(){const p=P.profile;return {id:p.id,first:p.first,last:p.last,cls:p.test?"TEST":normCls(p.cls),world:p.world,face:heroFace(p.world,levelOf(P.xp)),lvl:levelOf(P.xp),xp:P.xp,stars:P.stars,
   m:(P.sx.m||{}).xp||0,u:(P.sx.u||{}).xp||0,s:(P.sx.s||{}).xp||0,
-  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION,bd:p.bd||"",bk:backup()}}
+  mp:pct(P.log.m),up:pct(P.log.u),sp:pct(P.log.s),v:APP_VERSION,bd:p.bd||"",ws:P.wk===weekId()?P.ws:0,wk:weekId(),bk:backup()}}
 // Резервна копія прогресу — зберігається на сервері, щоб відновити на новому пристрої
-const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst"];
+const BK_KEYS=["stars","best","stickers","days","log","misses","xp","sx","hst","warm","cg","ws","wk","wl"];
 function backup(){try{const o={v:1,world:P.profile.world,face:P.profile.face,off:P.profile.off||[]};
   BK_KEYS.forEach(k=>o[k]=P[k]);o.misses=(P.misses||[]).slice(0,20);o.days=(P.days||[]).slice(-400);
   const s=JSON.stringify(o);return s.length<45000?s:""}catch(e){return ""}}
@@ -735,6 +741,9 @@ function home(){
     <button class="row" id="inb" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">💌</span><span class="t" style="font-size:14px">Привітання${newMsgs().length?` <span class="lvl">${newMsgs().length}</span>`:''}</span></button>
     <button class="row" id="bdy" style="flex-direction:column;gap:4px;padding:10px 4px;text-align:center"><span style="font-size:28px">🎂</span><span class="t" style="font-size:14px">Дні народж.</span></button>
   </div>
+  ${goalHtml()}
+  ${warmRow()}
+  ${P.mq.length?`<button class="row" id="fix"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🔁</span><span class="grow"><span class="t">Робота над помилками</span><span class="topics">${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")} · відповідай правильно двічі — і питання зникне</span></span><span aria-hidden="true">›</span></button>`:''}
   <div class="list2">${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
     return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join('')).join('')}
@@ -758,6 +767,8 @@ function home(){
   $('hero').onclick=()=>heroScreen();
   $('lbd').onclick=()=>board("all");
   $('col').onclick=collection;$('par').onclick=parents;$('tps').onclick=topicSubjects;
+  if($('wrm'))$('wrm').onclick=warmup;if($('fix'))$('fix').onclick=fixMistakes;
+  checkGoal();
   app.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>termScreen(DB.terms.find(t=>t.id===b.dataset.term)));
 }
 
@@ -812,6 +823,61 @@ let ctx=null,round,qi,score,firstTry,results;
 function allQ(filter){const out=[];DB.weeks.forEach(w=>Object.entries(w.subjects).forEach(([k,s])=>s.questions.forEach(q=>{if(filter(w,k,q))out.push(Object.assign({_w:w.id,_k:k},q))})));return out}
 function startPool(pool,n,key,back,again){ctx={key,back,again};round=shuffle(pool).slice(0,n);qi=0;score=0;results=[];question()}
 
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
+/* ---------- Робота над помилками ---------- */
+function fixMistakes(){
+  if(!P.mq.length)return home();
+  const go=()=>{if(!P.mq.length)return home();startPool(P.mq.map(m=>m.q),Math.min(10,P.mq.length),"fix",home,go)};go();
+}
+/* ---------- Розминка дня: 5 питань із минулих тижнів, частіше — зі слабких тем ---------- */
+function warmPool(){
+  const last=DB.weeks[DB.weeks.length-1];
+  let pool=allQ(w=>DB.weeks.length<2||w.id!==last.id);
+  const acc={};Object.values(P.wl).forEach(w=>Object.entries(w.t||{}).forEach(([k,v])=>{const a=acc[k]||(acc[k]={all:0,ok:0});a.all+=v.all;a.ok+=v.ok}));
+  const weak=Object.entries(acc).filter(([,v])=>v.all>=2&&v.ok/v.all<.8).sort((a,b)=>a[1].ok/a[1].all-b[1].ok/b[1].all).slice(0,3).map(x=>x[0]);
+  const fromWeak=shuffle(pool.filter(q=>weak.includes(q._k+"|"+q.tag))).slice(0,2);
+  const rest=shuffle(pool.filter(q=>!fromWeak.includes(q)));
+  // по одному з кожного предмета, далі — будь-які
+  const pick=[...fromWeak];const subs=[...new Set(rest.map(q=>q._k))];
+  subs.forEach(k=>{if(pick.length<5){const q=rest.find(x=>x._k===k&&!pick.includes(x));if(q)pick.push(q)}});
+  rest.forEach(q=>{if(pick.length<5&&!pick.includes(q))pick.push(q)});
+  return pick;
+}
+function warmRow(){
+  const d=P.warm[today()];
+  return `<button class="row" id="wrm"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">☀️</span><span class="grow"><span class="t">Розминка дня</span><span class="topics">${d!=null?`Сьогодні вже зроблено ${starStr(d)} · можна ще раз`:"5 питань із минулих тижнів, щоб нічого не забулося"}</span></span>${d!=null?'<span class="stars">✓</span>':'<span aria-hidden="true">›</span>'}</button>`;
+}
+function warmup(){
+  const go=()=>{ctx=null;const pool=warmPool();startPool(pool,pool.length,"warm",home,go);ctx.warm=true};go();
+}
+/* ---------- Спільна ціль класу на тиждень ---------- */
+function goalData(){
+  if(!P.lb||!P.lb.players||P.profile.test)return null;
+  const wk=weekId(),me=P.profile.id;
+  const others=P.lb.players.filter(r=>r.id!==me&&String(r.cls)!=="TEST");
+  const kids=others.filter(r=>(+r.xp||0)>0).length+1;
+  const sum=others.reduce((a,r)=>a+(String(r.wk||"").replace(/^'/,"").slice(0,10)===wk?(+r.ws||0):0),0)+(P.wk===wk?P.ws:0);
+  return {wk,sum,goal:Math.max(30,kids*10),kids};
+}
+function goalHtml(){
+  const g=goalData();if(!g)return "";
+  const done=g.sum>=g.goal,pc=Math.min(100,Math.round(g.sum/g.goal*100));
+  return `<div class="row" style="cursor:default"><span class="ic" style="background:var(--good-soft);color:var(--good)">${done?classSticker(g.wk):"🤝"}</span><span class="grow"><span class="t">${done?"Клас виконав ціль тижня! 🎉":"Ціль класу на тиждень"}</span>
+    <span class="topics">Разом: ${g.sum} з ${g.goal} ★${done?(P.cg[g.wk]?" · наліпка класу вже в колекції":P.wk===g.wk&&P.ws>0?"":" · набери хоч 1 зірку, щоб отримати наліпку класу"):" · кожна твоя зірка допомагає"}</span>
+    <span class="xpbar" style="display:block;margin-top:6px"><i style="width:${pc}%;background:var(--good)"></i></span></span></div>`;
+}
+function checkGoal(){
+  const g=goalData();if(!g)return;
+  if(g.sum>=g.goal&&!P.cg[g.wk]&&P.wk===g.wk&&P.ws>=1){P.cg[g.wk]=classSticker(g.wk);save()}
+  if(!P.cg[g.wk]||P.cgShown===g.wk)return;
+  const st=P.cg[g.wk];let tries=0;
+  const show=()=>{if(!onHome)return;if(document.querySelector('.modal,.hsplash')){if(++tries<40)setTimeout(show,1500);return}
+    P.cgShown=g.wk;save();
+    const m=document.createElement('div');m.className='modal';
+    m.innerHTML=`<div><p class="t" style="font-size:15px;color:var(--muted)">ЦІЛЬ КЛАСУ ВИКОНАНО!</p><div class="bigstar" style="font-size:72px">${st}</div><h1>Ви молодці!</h1><p class="s">Увесь клас разом набрав ${g.sum} зірок за тиждень. Це наліпка класу — вона вже у твоїй колекції.</p><button class="cta" id="cgok">Ура!</button></div>`;
+    document.body.appendChild(m);if(!REDUCED)confetti();say("Ціль класу виконано!");m.querySelector('#cgok').onclick=()=>m.remove()};
+  setTimeout(show,700);
+}
 function termScreen(t){
   const subs=[...new Set(DB.weeks.filter(w=>t.weeks.includes(w.id)).flatMap(w=>Object.keys(w.subjects)))];
   screen(`${topBar()}<div><h1>Контрольна: ${esc(t.name)}</h1><p class="s">${t.weeks.length} тижнів · 15 випадкових питань щоразу</p></div>
@@ -900,6 +966,19 @@ function result(){
     const sx=P.sx[q._k]||{xp:0};sx.xp+=g;P.sx[q._k]=sx});
   const bonus=st*5;gained+=bonus;
   P.xp+=gained;P.stars+=score;P.best[ctx.key]=Math.max(P.best[ctx.key]||0,st);markDay();
+  const wk=weekId();if(P.wk!==wk){P.wk=wk;P.ws=0}P.ws+=score;
+  const wl=P.wl[wk]||(P.wl[wk]={all:0,ok:0,s:{},t:{}});wl.st=(wl.st||0)+score;
+  round.forEach((q,i)=>{const ok=!!results[i];wl.all++;if(ok)wl.ok++;
+    if(q._k){const a=wl.s[q._k]||(wl.s[q._k]={all:0,ok:0});a.all++;if(ok)a.ok++;
+      if(q.tag){const tk=q._k+"|"+q.tag,b=wl.t[tk]||(wl.t[tk]={all:0,ok:0});b.all++;if(ok)b.ok++}}
+    if(ctx.ev||!q._k)return;
+    const id=qid(q),j=P.mq.findIndex(m=>m.id===id);
+    if(!ok){if(j>=0)P.mq[j].n=0;else P.mq.unshift({id,n:0,q:Object.assign({},q)})}
+    else if(j>=0&&++P.mq[j].n>=2)P.mq.splice(j,1)});
+  P.mq=P.mq.slice(0,60);
+  Object.keys(P.wl).sort().slice(0,-6).forEach(k=>delete P.wl[k]);
+  if(ctx.warm)P.warm[today()]=Math.max(P.warm[today()]||0,st);
+  Object.keys(P.warm).sort().slice(0,-30).forEach(k=>delete P.warm[k]);
   let newS=null,special=false;
   if(ctx.ev){if(st>=2&&!P.hst[ctx.ev.id]){P.hst[ctx.ev.id]=today();newS=ctx.ev.sticker;special=true}}
   else if(st>=2&&P.stickers.length<STICKERS.length){const free=STICKERS.filter(s=>!P.stickers.includes(s));newS=free[Math.floor(Math.random()*free.length)];P.stickers.push(newS)}
@@ -954,16 +1033,36 @@ function board(tab){
 function collection(){
   screen(`${topBar()}<div><h1>Моя колекція</h1><p class="s">Проходь тести на 2–3 зірки, щоб відкрити всі наліпки</p></div>
   <div class="coll">${STICKERS.map(s=>P.stickers.includes(s)?`<div>${s}</div>`:`<div class="x">?</div>`).join('')}</div>
+  ${Object.keys(P.cg||{}).length?`<h3>Наліпки класу</h3><p class="s" style="margin-top:-8px">За спільні цілі тижня</p><div class="coll">${Object.entries(P.cg).sort().map(([wk,s])=>`<div title="Тиждень з ${esc(wk.slice(8,10)+"."+wk.slice(5,7))}">${s}</div>`).join('')}</div>`:''}
   <h3>Святкові наліпки</h3><p class="s" style="margin-top:-8px">Їх можна отримати лише в день свята — за святковий тест</p>
   <div class="coll">${(DB.holidays||[]).filter(h=>h.kind==="holiday").map(h=>P.hst[h.id]?`<div title="${esc(h.name)}">${h.sticker}</div>`:`<div class="x" title="${esc(h.name)}">?<small>${h.d?h.d[0].split("-").reverse().join("."):"травень"}</small></div>`).join('')}</div>`,home);
   wireBack(home);
 }
+function weekSummary(wk){
+  const end=(()=>{const d=new Date(wk);d.setDate(d.getDate()+7);return dkey(d)})();
+  const w=P.wl[wk]||{all:0,ok:0,s:{},t:{},st:0},days=P.days.filter(d=>d>=wk&&d<end).length;
+  const fd=x=>x.slice(8,10)+"."+x.slice(5,7),last=(()=>{const d=new Date(end);d.setDate(d.getDate()-1);return dkey(d)})();
+  if(!w.all&&!days)return `<p class="s">${fd(wk)}–${fd(last)}: цього тижня занять не було.</p>`;
+  const weak=Object.entries(w.t||{}).filter(([,v])=>v.all>=2&&v.ok/v.all<.8).sort((a,b)=>a[1].ok/a[1].all-b[1].ok/b[1].all).slice(0,3);
+  const good=Object.entries(w.t||{}).filter(([,v])=>v.all>=3&&v.ok===v.all).slice(0,3);
+  return `<p class="s">${fd(wk)}–${fd(last)}</p>
+  <div><div class="stat"><span>Днів занять</span><b>${days} з 7</b></div><div class="stat"><span>Зірок зароблено</span><b>★ ${w.st||0}</b></div>
+  <div class="stat"><span>Відповідей</span><b>${w.all}</b></div><div class="stat"><span>З першої спроби</span><b>${w.all?Math.round(w.ok/w.all*100)+"%":"—"}</b></div></div>
+  ${Object.entries(w.s||{}).map(([k,v])=>{const p=Math.round(v.ok/v.all*100);return `<div><div style="display:flex;justify-content:space-between"><span class="t">${esc(subjName(k))}</span><span>${p}% · ${v.all} відп.</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}
+  <div class="note"><b>Варто повторити:</b> ${weak.length?weak.map(([k,v])=>`${esc(k.split("|")[1])} (${esc(subjName(k.split("|")[0]))}, ${Math.round(v.ok/v.all*100)}%)`).join("; "):"усе добре — помилок майже немає 👍"}</div>
+  ${good.length?`<div class="note"><b>Добре виходить:</b> ${good.map(([k])=>esc(k.split("|")[1])).join("; ")}</div>`:''}`;
+}
+let sumWeek=0;
 function parents(){
   const names={};DB.weeks.forEach(w=>Object.entries(w.subjects).forEach(([k,s])=>names[k]=s.name));
   const total=Object.values(P.log).reduce((a,l)=>a+l.all,0);
   screen(`${topBar('')}<div><h1>Для батьків</h1><p class="s">Питання оновлено ${esc(String(DB.updated).replace("T"," о "))} · версія ${APP_VERSION} · автор додатку: BSA</p></div>
   <div><div class="stat"><span>Учень</span><b>${esc(fullName(P.profile))}, ${esc(normCls(P.profile.cls))}</b></div><div class="stat"><span>Днів занять</span><b>${P.days.length}</b></div><div class="stat"><span>Відповідей усього</span><b>${total}</b></div><div class="stat"><span>Рівень героя</span><b>${levelOf(P.xp)}</b></div></div>
-  <h3>Правильно з першої спроби</h3>
+  <h3>📅 Підсумок тижня</h3>
+  <div class="grid2"><button class="cta ${sumWeek?'ghost':''}" id="sw0" style="padding:10px">Цей тиждень</button><button class="cta ${sumWeek?'':'ghost'}" id="sw1" style="padding:10px">Минулий</button></div>
+  ${weekSummary((()=>{const d=new Date(weekId());d.setDate(d.getDate()-7*sumWeek);return dkey(d)})())}
+  ${P.mq.length?`<p class="s">У «Роботі над помилками» зараз ${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")}.</p>`:''}
+  <h3>За весь час: правильно з першої спроби</h3>
   ${Object.keys(names).map(k=>{const p=pct(P.log[k]);return `<div><div style="display:flex;justify-content:space-between"><span class="t">${esc(names[k])}</span><span>${(P.log[k]||{}).all?p+"%":"—"}</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}
   <h3>Останні помилки</h3>
   ${P.misses.length?P.misses.slice(0,12).map(m=>`<div class="miss">${esc(m.q)}<br>Відповідь: <b>${esc(m.a)}</b></div>`).join(''):'<p class="s">Поки що помилок немає.</p>'}
@@ -974,6 +1073,7 @@ function parents(){
 `,home);
   wireBack(home);
   if($('sts'))$('sts').onclick=()=>statsScreen();
+  $('sw0').onclick=()=>{sumWeek=0;parents()};$('sw1').onclick=()=>{sumWeek=1;parents()};
   if($('prv'))$('prv').onclick=previewList;
 }
 
