@@ -20,6 +20,9 @@ for f in sorted(glob.glob('src/data/20??-??-w*.json')):
     d=json.load(open(f));weeks.append(d)
     for k,s in d['subjects'].items():
         for i,q in enumerate(s['questions']):check(q,f"{d['id']}/{k}/{i}")
+breaks=json.load(open('src/data/breaks.json'))
+for b in breaks:
+    if not(b['from']<=b['to'] and len(b['from'])==10 and len(b['to'])==10):errs.append('break '+b['id'])
 holidays=json.load(open('src/data/holidays.json'));facts=json.load(open('src/data/facts.json'))
 for h in holidays:
     for i,q in enumerate(h.get('quiz') or []):check(q,f"{h['id']}/{i}")
@@ -35,7 +38,7 @@ for w in weeks:
 order=['I','II','III','IV']
 out={"grade":2,"program":"Інтелект України","updated":__import__('datetime').datetime.now().strftime("%Y-%m-%dT%H:%M"),
      "terms":[{"id":"q"+str(order.index(k)+1),"name":k+" чверть","weeks":v} for k,v in sorted(terms.items(),key=lambda x:order.index(x[0]))],
-     "weeks":weeks,"notes":json.load(open("src/data/notes.json")),"holidays":holidays,"facts":facts}
+     "weeks":weeks,"notes":json.load(open("src/data/notes.json")),"holidays":holidays,"breaks":breaks,"facts":facts}
 if '--tags' in sys.argv:
     from collections import defaultdict
     t=defaultdict(Counter)
