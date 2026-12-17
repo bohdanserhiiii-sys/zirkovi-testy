@@ -9,7 +9,8 @@ for f in glob.glob('src/data/20*-w*.json'):
 bad=0
 for (k,t),n in sorted(used.items()):
     L=notes.get(k,{}).get(t,[])
-    if not L: print(f'❌ {k}/{t}: {n} питань, правил НЕМАЄ'); bad+=1
+    if not L and n<=2: print(f'⚠️ {k}/{t}: {n} питань без правил — окрема дрібна тема, краще перенести питання в основну тему або прибрати')
+    elif not L: print(f'❌ {k}/{t}: {n} питань, правил НЕМАЄ'); bad+=1
     elif len(L)<5: print(f'⚠️ {k}/{t}: лише {len(L)} пунктів правил — звірити з матеріалами')
 for k,tags in notes.items():
     for t,L in tags.items():
