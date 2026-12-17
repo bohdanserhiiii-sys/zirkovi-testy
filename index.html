@@ -295,7 +295,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.26";
+const APP_VERSION="1.28";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -1336,7 +1336,7 @@ function topicSubjects(){
 }
 function topicList(k){
   const map=new Map();DB.weeks.forEach(w=>{const s=w.subjects[k];if(!s)return;s.questions.forEach(q=>{if(!q.tag)return;const t=map.get(q.tag)||{n:0,weeks:new Set()};t.n++;t.weeks.add(w.id);map.set(q.tag,t)})});
-  const tags=[...map.entries()].filter(([,t])=>t.n>=4).sort((a,b)=>b[1].n-a[1].n);
+  const tags=[...map.entries()].filter(([g,t])=>t.n>=4||(((DB.notes||{})[k]||{})[g]||[]).length).sort((a,b)=>b[1].n-a[1].n);
   screen(`${topBar()}<h1>${esc(subjName(k))}</h1>
   <div class="list2">${tags.length?tags.map(([tag,t],i)=>`<button class="row" data-i="${i}"><span class="grow"><span class="t">${esc(tag)}</span><span class="topics">${t.n} питань${((DB.notes||{})[k]||{})[tag]?' · 📖 є правило':''}</span></span><span class="stars">${starStr(P.best["topic:"+k+"/"+tag]||0)}</span></button>`).join(''):'<p class="s">Теми з\'являться після наступного оновлення.</p>'}</div>`,topicSubjects);
   wireBack(topicSubjects);
