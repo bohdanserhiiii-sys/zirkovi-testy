@@ -256,6 +256,8 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 .cbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.cbar i{display:block;height:100%;background:var(--acc);animation:cbar linear forwards}@keyframes cbar{from{width:100%}to{width:0}}
 .list2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .list2>*{min-width:0}
+.mh{display:flex;align-items:center;gap:10px;width:100%;margin-top:6px;padding:10px 4px;background:none;border:0;border-bottom:2px solid var(--line,#cfe3c4);font:700 14px var(--display);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;text-align:left;cursor:pointer}.mh .stars{font-size:13px;text-transform:none;letter-spacing:0}.mh .chev{font-size:16px}
+@media(min-width:700px){.list2>.mh{grid-column:1/-1}}
 @media (min-width:700px){
   body{font-size:19px;padding:24px}
   .wrap{max-width:860px}
@@ -296,7 +298,7 @@ select{font:inherit;color:inherit;border:3px solid var(--line);border-radius:var
 <script>
 "use strict";
 /* ---------- Config ---------- */
-const APP_VERSION="1.38";
+const APP_VERSION="1.39";
 // Ready-made greetings kids can send each other (no free text). Only append: the index is stored on the server.
 const GREETS=["🎂 З днем народження!","⭐ Ти молодець!","🏆 Вітаю з перемогою!","💪 Так тримати!","🏁 Давай змагатися!","🤝 Ти класний друг!","🎄 Зі святом!","😊 Гарного дня!"];
 const MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
@@ -812,6 +814,7 @@ function worldPicker(first){
   };draw();
 }
 
+const OPENM={};function monthOpen(n,last){return n in OPENM?OPENM[n]:last}
 function home(){
   if(!P.profile||!P.profile.world)return setup();
   applyWorld();if(!FACT&&!factHidden)FACT=pickFact();DB=prep(DB);
@@ -844,15 +847,16 @@ function home(){
   ${attRow()}
   ${gamesRow()}
   ${P.mq.length?`<button class="row" id="fix"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🔁</span><span class="grow"><span class="t">Робота над помилками</span><span class="topics">${P.mq.length} ${plural(P.mq.length,"питання","питання","питань")} · відповідай правильно двічі — і питання зникне</span></span><span aria-hidden="true">›</span></button>`:''}
-  <div class="list2">${(DB.future||[]).slice(0,1).map(w=>{const d=wkStart(w);return `<div class="row" style="cursor:default;opacity:.7"><span class="ic">🔒</span><span class="grow"><span class="t">${weekLabel(w)}</span><span class="topics">Відкриється ${d===dkey(new Date(nowD().getTime()+864e5))?"завтра":"в понеділок"}, ${d.slice(8)}.${d.slice(5,7)}</span></span></div>`}).join('')}${months.slice().reverse().map(m=>`<h3>${esc(m.name)}</h3>`+m.weeks.slice().reverse().map(w=>{
+  <div class="list2">${(DB.future||[]).slice(0,1).map(w=>{const d=wkStart(w);return `<div class="row" style="cursor:default;opacity:.7"><span class="ic">🔒</span><span class="grow"><span class="t">${weekLabel(w)}</span><span class="topics">Відкриється ${d===dkey(new Date(nowD().getTime()+864e5))?"завтра":"в понеділок"}, ${d.slice(8)}.${d.slice(5,7)}</span></span></div>`}).join('')}${months.slice().reverse().map((m,mi)=>{const op=monthOpen(m.name,mi===0),ms=m.weeks.reduce((a,w)=>a+Object.keys(w.subjects).reduce((b,k)=>b+bestOf(w.id,k),0),0),mx=m.weeks.reduce((a,w)=>a+Object.keys(w.subjects).length*3,0);return `<button class="mh" data-mh="${esc(m.name)}" aria-expanded="${op}"><span class="grow">${esc(m.name)}</span><span class="stars">${ms}/${mx} ★</span><span aria-hidden="true" class="chev">${op?'▾':'▸'}</span></button>`+(op?m.weeks.slice().reverse().map(w=>{
     const sum=Object.keys(w.subjects).reduce((a,k)=>a+bestOf(w.id,k),0),max=Object.keys(w.subjects).length*3,done=sum===max;
-    return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join('')).join('')}
+    return `<button class="row" data-w="${w.id}"><span class="ic" ${done?'style="background:var(--good-soft);color:var(--good)"':''}>${done?'✓':w.week}</span><span class="grow"><span class="t">${weekLabel(w)}</span></span><span class="stars">${sum}/${max} ★</span></button>`}).join(''):'')}).join('')}
   <h3>Великі перевірки</h3>
   ${(DB.terms||[]).map(t=>`<button class="row" data-term="${t.id}"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">🎯</span><span class="grow"><span class="t">Контрольна: ${esc(t.name)}</span><span class="topics">Питання з усіх тижнів чверті</span></span><span aria-hidden="true">›</span></button>`).join('')}
   <button class="row" id="tps"><span class="ic" style="background:var(--sun);color:var(--sun-ink)">🧩</span><span class="grow"><span class="t">Теми: повторити й перевірити</span><span class="topics">Коротке правило + тест на одну тему</span></span><span aria-hidden="true">›</span></button>
   <button class="row" id="col"><span class="ic">🎁</span><span class="grow"><span class="t">Моя колекція наліпок</span><span class="topics">${albumNow()?`${albumNow().e} ${esc(albumNow().n)}: ${albumNow().l.filter(x=>P.stickers.includes(x)).length} з ${albumNow().l.length}`:"Усі альбоми зібрано! 🏆"}${(P.gold||[]).length?` · золотих ${P.gold.length}`:""}</span></span><span aria-hidden="true">›</span></button></div>
   <div class="foot"><button class="link" id="par">Для батьків</button><span class="s" style="font-size:12px;align-self:center;opacity:.7">автор: BSA</span></div>`,null);
   onHome=true;homeFx(true);
+  app.querySelectorAll('[data-mh]').forEach(b=>b.onclick=()=>{const n=b.dataset.mh;const y=window.scrollY;OPENM[n]=!(b.getAttribute('aria-expanded')==='true');home();window.scrollTo(0,y)});
   if(upd)$('upd').onclick=()=>openExternal(P.cfg.apk.url);
   if(CODE_READY)setTimeout(applyUpdate,1500);
   const evs=todayEvents();
